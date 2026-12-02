@@ -21,16 +21,9 @@ pub fn env_usize(name: &str, default: usize) -> usize {
         .unwrap_or(default)
 }
 
-pub fn env_u64(name: &str, default: u64) -> u64 {
-    std::env::var(name)
-        .ok()
-        .map(|value| {
-            value
-                .parse::<u64>()
-                .unwrap_or_else(|_| panic!("{name} must be a nonnegative integer"))
-        })
-        .unwrap_or(default)
-}
+#[path = "kv_pool.rs"]
+mod kv_pool;
+pub use kv_pool::configured_blocks;
 
 pub fn env_flag(name: &str, default: bool) -> bool {
     match std::env::var(name)

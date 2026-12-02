@@ -13,7 +13,7 @@ use vosti_verus::exec::request_state::{EosTokenSet, RequestState, SamplerState, 
 use vosti_verus::boundary::tensor_runtime as RT;
 
 pub use crate::engine_setup::{
-    checkpoint_eos_token_ids, deployment_environment, env_u64, env_usize,
+    checkpoint_eos_token_ids, deployment_environment, env_usize,
     initialize_qualified_engine,
 };
 
@@ -89,6 +89,7 @@ fn prompt_token_ids(default_prompt_ids: &str) -> Vec<u64> {
 }
 
 pub fn run_qualified_model(
+    device: &str,
     architecture: &str,
     default_prompt_ids: &str,
     eos_token_ids: Vec<u64>,
@@ -97,7 +98,7 @@ pub fn run_qualified_model(
     weights_perms: Tracked<RT::ModelWeightsPerms>,
     model_config: ModelConfig,
 ) {
-    let num_blocks = env_u64("VOSTI_NUM_BLOCKS", 32);
+    let num_blocks = crate::engine_setup::configured_blocks(&weights, device, Some(32));
 
     let benchmark_input = std::env::var_os("VOSTI_BENCH_INPUT");
     let multi_calls = std::env::var_os("VOSTI_BENCH_CALLS");

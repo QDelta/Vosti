@@ -14,9 +14,7 @@ fn main() {
     let checkpoint = GEMMA_DEPLOYMENT::load_checkpoint(&model_path, &device);
     let (weights, runtime, weights_perms, model_config) =
         GEMMA_DEPLOYMENT::qualify_checkpoint(checkpoint, &deployment_bundle);
-    // 32K aggregate retained KV is 27.5 GiB for the 31B text checkpoint.
-    // The smaller-family default of 4096 pages would exceed one H200.
-    let num_blocks = engine_setup::env_u64("VOSTI_NUM_BLOCKS", 512);
+    let num_blocks = engine_setup::configured_blocks(&weights, &device, None);
     let (engine, graph_overlay) = engine_setup::initialize_qualified_engine(
         "gemma4_text", 64, num_blocks,
         weights, runtime, weights_perms, model_config, Vec::new(),

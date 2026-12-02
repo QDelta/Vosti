@@ -327,6 +327,22 @@ development build mode. The server exposes `/health`, `/metrics`, `/v1/models`,
 `/v1/completions`, and `/v1/chat/completions`. Completion endpoints support JSON
 and streaming SSE. Unsupported sampling features are rejected.
 
+At startup the server sizes its KV pool from the loaded model and the selected
+CUDA device. `VOSTI_GPU_MEMORY_UTILIZATION` defaults to `0.90` and accepts a
+fraction strictly between zero and one. The target covers memory already in
+use on that device plus the KV pool. The server allocates one page across all
+layers, reads the bytes requested from the CUDA allocator, releases the page,
+and rounds the budget down to whole pages. Startup logs record free bytes,
+total bytes, bytes per page, and the selected page count. The remaining
+fraction provides a static allowance for activations and CUDA graphs. Peak
+execution memory depends on the workload.
+
+Set `VOSTI_NUM_BLOCKS` to a positive page count to override automatic sizing
+or use a CUDA allocator that lacks requested-byte statistics.
+A page covers 64 token positions across all layers. The standalone engine
+example also accepts the fraction, and uses its 32-page demonstration default
+when neither setting is supplied.
+
 The HTTP wrapper is intended for trusted local experiments. It binds to
 `127.0.0.1` by default and provides no authentication or TLS. Keep it on loopback
 or behind an access-controlled proxy; do not expose it directly to untrusted

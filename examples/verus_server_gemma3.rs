@@ -14,7 +14,7 @@ fn main() {
     let checkpoint = GEMMA_DEPLOYMENT::load_checkpoint(&model_path, &device);
     let (weights, runtime, weights_perms, model_config) =
         GEMMA_DEPLOYMENT::qualify_checkpoint(checkpoint, &deployment_bundle);
-    let num_blocks = engine_setup::env_u64("VOSTI_NUM_BLOCKS", 4096);
+    let num_blocks = engine_setup::configured_blocks(&weights, &device, None);
     let (engine, graph_overlay) = engine_setup::initialize_qualified_engine(
         "gemma3_text",
         64,

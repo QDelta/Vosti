@@ -19,6 +19,7 @@ fn main() {
     let (weights, runtime, weights_perms, model_config) =
         GEMMA_DEPLOYMENT::qualify_checkpoint(checkpoint, &deployment_bundle);
     engine_serving::run_qualified_model(
+        &device,
         "gemma3_text",
         "2,3",
         eos_token_ids,

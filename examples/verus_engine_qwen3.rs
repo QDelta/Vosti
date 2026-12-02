@@ -19,6 +19,7 @@ fn main() {
     let (weights, runtime, weights_perms, model_config) =
         QWEN_DEPLOYMENT::qualify_checkpoint(checkpoint, &deployment_bundle);
     engine_serving::run_qualified_model(
+        &device,
         "qwen3",
         "9707",
         eos_token_ids,

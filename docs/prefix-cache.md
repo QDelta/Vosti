@@ -49,13 +49,21 @@ For a row with cached prefix length `c` tokens and selected endpoint `e`:
 
 A non-final endpoint is page-aligned and has a false sample mask. The step
 registers its completed full pages; after model execution, commit releases the
-transient residency and returns the unchanged request to the waiting queue. A
-later step can match those pages and continue. Only the final prompt chunk is
-sampled.
+transient residency and returns the unchanged request to the front of the
+waiting queue. The next plan schedules running decode rows first, then tries
+to resume this prompt while its completed pages are still cached. Only the
+final prompt chunk is sampled.
 
-Chunking currently changes scheduling granularity, not KV reservation: the
-allocator reserves residency for the complete prompt. The batched sampling
-tail may also compute a candidate for a non-sampling row and discard it.
+The allocator reserves residency for the complete prompt on every chunk.
+Before a final prefill joins other running requests, the planner checks that
+vacant and reclaimable pages can cover their remaining output budgets. It
+accounts for shared pages already held by another request and for zero-ref
+pages the new request will pin. This can reduce concurrency when clients
+request large output limits and stop early on EOS. A request running alone
+can still start when its maximum output would exceed the pool.
+
+The batched sampling tail may compute a candidate for a non-sampling row and
+discard it.
 
 ### 4. Register completed pages
 

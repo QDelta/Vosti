@@ -180,6 +180,50 @@ impl CacheScheduler {
         self.match_cached_prefix(prompt_tokens, excluded)
     }
 
+    // Additional physical pages needed if this request uses its entire output
+    // budget. The prompt and generated history already have residency.
+    fn remaining_decode_pages(state: &RequestState) -> (out: u64) {
+        let prompt = state.prompt_tokens.len() as u64;
+        let history = prompt.saturating_add(state.generated_tokens.len() as u64);
+        let limit = prompt.saturating_add(state.max_tokens as u64);
+        // For nonempty histories, ceil(n / BLOCK_SIZE) = 1 + (n - 1) / BLOCK_SIZE.
+        let current = history.saturating_sub(1) / BLOCK_SIZE;
+        let last = limit.saturating_sub(1) / BLOCK_SIZE;
+        last.saturating_sub(current)
+    }
+
+    fn running_decode_growth(&self) -> (out: u64) {
+        let mut growth: u64 = 0;
+        let mut i = 0;
+        while i < self.running.len()
+            decreases self.running.len() - i,
+        {
+            if let Some(state) = self.live_requests.get(&self.running[i]) {
+                growth = growth.saturating_add(Self::remaining_decode_pages(state));
+            }
+            i = i + 1;
+        }
+        growth
+    }
+
+    // A matched page already held by a running request costs no new capacity.
+    // A matched zero-ref page will leave the reclaimable pool on attachment.
+    fn newly_pinned_pages(&self, matched: &Vec<BlockId>) -> (out: u64) {
+        let mut count: u64 = 0;
+        let mut i = 0;
+        while i < matched.len()
+            decreases matched.len() - i,
+        {
+            if let Some(block) = self.blocks.get(&matched[i]) {
+                if block.refcount == 0 {
+                    count = count.saturating_add(1);
+                }
+            }
+            i = i + 1;
+        }
+        count
+    }
+
     // Count the commit-time pages needed by the longest decode prefix that is
     // otherwise schedulable (sequence cap and cumulative-key arithmetic),
     // deliberately ignoring the current free-list size. `plan` uses this as
@@ -629,6 +673,7 @@ impl CacheScheduler {
 
         // ---- Admission loop: waiting -> running, extending the same batch. ----
         proof { lemma_free_queue_valid_to_token(self); }
+        let mut decode_growth = if self.waiting.is_empty() { 0 } else { self.running_decode_growth() };
         while self.waiting.len() > 0 && scheduled_ids.len() < self.config.max_num_seqs
             invariant
                 cs_valid(self),
@@ -998,7 +1043,21 @@ impl CacheScheduler {
                             <= self.free_blocks - fresh_for_prompt;
                     let fits_q = chunk_len as u64 <= u64::MAX - cu_last;
                     let fits_k = row_end as u64 <= u64::MAX - k_last;
-                    let fits = fits_budget && headroom_ok && fits_q && fits_k;
+                    // Only final prefills keep residency after commit. Ensure
+                    // overlapping decode streams can all grow to their output
+                    // bounds. Count vacant and reclaimable pages without
+                    // evicting a prefix just to reserve future capacity.
+                    let candidate_growth = Self::remaining_decode_pages(&state);
+                    let growth_ok = if final_chunk && !self.running.is_empty() {
+                        let available = self.free_blocks.saturating_add(self.cached_queue.len);
+                        let pinned = fresh_for_prompt.saturating_add(self.newly_pinned_pages(&pressure_match));
+                        decode_growth.saturating_add(candidate_growth) <= available.saturating_sub(pinned)
+                    } else {
+                        // A sole request can still finish early on EOS even
+                        // when its declared maximum exceeds the whole pool.
+                        true
+                    };
+                    let fits = fits_budget && headroom_ok && fits_q && fits_k && growth_ok;
                     if !fits {
                         self.waiting.insert(0, rid);
                         proof {
@@ -1199,6 +1258,9 @@ impl CacheScheduler {
                         self.running.push(rid);
                         scheduled_ids.push(rid);
                         commit_debt = prior_commit_debt + inc;
+                        if final_chunk {
+                            decode_growth = decode_growth.saturating_add(candidate_growth);
+                        }
                         proof {
                             // cs_valid after the running push: the queue-facing
                             // conjuncts get rid's facts from the pop + allocation.

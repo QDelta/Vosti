@@ -212,7 +212,7 @@ impl CacheScheduler {
             final(self).live_requests@ == old(self).live_requests@,
             final(self).accepted_requests@ == old(self).accepted_requests@,
             !final(self).running@.contains(rid),
-            final(self).waiting@ == old(self).waiting@.push(rid),
+            final(self).waiting@ == old(self).waiting@.insert(0, rid),
             !final(self).request_residency@.contains_key(rid),
             forall|r: RequestId| #[trigger] final(self).running@.contains(r)
                 ==> old(self).running@.contains(r),
@@ -313,86 +313,40 @@ impl CacheScheduler {
             );
         }
 
-        self.waiting.push(rid);
+        // Resume this chunk before unrelated prefills can reclaim its cached pages.
+        // Running decode rows still have priority at the next plan.
+        self.waiting.insert(0, rid);
 
         proof {
-            assert(self.waiting@ == before.waiting@.push(rid));
-            assert(live_covers_queue(self)) by {
-                assert forall|r: RequestId|
-                    self.running@.contains(r) || self.waiting@.contains(r)
-                    implies #[trigger] self.live_requests@.contains_key(r)
-                by {
-                    if r == rid {
-                    } else {
-                        if self.waiting@.contains(r) {
-                            let k = choose|k: int| 0 <= k < self.waiting@.len()
-                                && self.waiting@[k] == r;
-                            if k < before.waiting@.len() {
-                                assert(before.waiting@[k] == r);
-                                assert(before.waiting@.contains(r));
-                            } else {
-                                assert(r == rid);
-                            }
-                        }
-                        assert(before.running@.contains(r)
-                            || before.waiting@.contains(r));
-                    }
+            assert(self.waiting@ == before.waiting@.insert(0, rid));
+            assert forall|r: RequestId| #[trigger] self.waiting@.contains(r)
+                implies r == rid || before.waiting@.contains(r)
+            by {
+                let k = self.waiting@.index_of(r);
+                if k > 0 {
+                    assert(before.waiting@[k - 1] == r);
                 }
             }
-            assert(queue_disjoint(self)) by {
-                assert forall|r: RequestId|
-                    self.running@.contains(r)
-                    implies !#[trigger] self.waiting@.contains(r)
-                by {
-                    assert(r != rid);
-                    assert(before.running@.contains(r));
-                    assert(!before.waiting@.contains(r));
-                }
-            }
+            assert(live_covers_queue(self));
+            assert(queue_disjoint(self));
             assert(running_unique(self));
             assert(waiting_unique(self)) by {
                 assert(before.waiting@.no_duplicates());
                 assert(!before.waiting@.contains(rid));
                 reveal(Seq::no_duplicates);
+                assert forall|a: int, b: int| 0 <= a < b < self.waiting@.len()
+                    implies self.waiting@[a] != self.waiting@[b] by {
+                    assert(self.waiting@[b] == before.waiting@[b - 1]);
+                    if a == 0 {
+                        assert(before.waiting@.contains(self.waiting@[b]));
+                    } else {
+                        assert(self.waiting@[a] == before.waiting@[a - 1]);
+                    }
+                }
             }
             assert(running_has_residency(self));
-            assert(waiting_has_no_residency(self)) by {
-                assert forall|r: RequestId|
-                    #[trigger] self.waiting@.contains(r)
-                    implies !self.request_residency@.contains_key(r)
-                by {
-                    if r == rid {
-                    } else {
-                        let k = choose|k: int| 0 <= k < self.waiting@.len()
-                            && self.waiting@[k] == r;
-                        if k < before.waiting@.len() {
-                            assert(before.waiting@[k] == r);
-                            assert(before.waiting@.contains(r));
-                        } else {
-                            assert(r == rid);
-                        }
-                    }
-                }
-            }
-            assert(waiting_unstarted(self)) by {
-                assert forall|r: RequestId|
-                    #[trigger] self.waiting@.contains(r)
-                        && self.live_requests@.contains_key(r)
-                    implies self.live_requests@[r].generated_tokens@.len() == 0
-                by {
-                    if r == rid {
-                    } else {
-                        let k = choose|k: int| 0 <= k < self.waiting@.len()
-                            && self.waiting@[k] == r;
-                        if k < before.waiting@.len() {
-                            assert(before.waiting@[k] == r);
-                            assert(before.waiting@.contains(r));
-                        } else {
-                            assert(r == rid);
-                        }
-                    }
-                }
-            }
+            assert(waiting_has_no_residency(self));
+            assert(waiting_unstarted(self));
             assert(cs_valid(self));
 
             assert forall|r: RequestId|

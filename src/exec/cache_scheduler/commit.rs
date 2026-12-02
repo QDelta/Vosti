@@ -584,8 +584,8 @@ impl CacheScheduler {
 
                     proof {
                         assert(self.waiting@
-                            == pre_iter.waiting@.push(rid));
-                        assert(self.waiting@[pre_iter.waiting@.len() as int] == rid);
+                            == pre_iter.waiting@.insert(0, rid));
+                        assert(self.waiting@[0] == rid);
                         assert(registry_entries_from_pre(
                             &pre_iter, self, Seq::<u64>::empty(),
                         ));
@@ -639,7 +639,7 @@ impl CacheScheduler {
                             if old(self).waiting@.contains(r) {
                                 assert(pre_iter.waiting@.contains(r));
                                 let q = pre_iter.waiting@.index_of(r);
-                                assert(self.waiting@[q] == r);
+                                assert(self.waiting@[q + 1] == r);
                             } else if step_plan_parks_before(
                                 plan, r, i as int + 1,
                             ) && !step_plan_parks_before(
@@ -661,7 +661,7 @@ impl CacheScheduler {
                             } else {
                                 assert(pre_iter.waiting@.contains(r));
                                 let q = pre_iter.waiting@.index_of(r);
-                                assert(self.waiting@[q] == r);
+                                assert(self.waiting@[q + 1] == r);
                             }
                         }
 

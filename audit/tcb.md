@@ -75,10 +75,10 @@ See [setup](../docs/setup.md#cpu-side-checks) for CPU verification, regression, 
 | exec::cache_scheduler::decode_publication | 291 | 0 | 0 | 0 | 0 | 0 | 0 |
 | exec::cache_scheduler::eviction_policy | 32 | 0 | 0 | 12 | 0 | 6 | 0 |
 | exec::cache_scheduler | 602 | 0 | 0 | 129 | 0 | 132 | 0 |
-| exec::cache_scheduler::planning | 3039 | 0 | 0 | 0 | 0 | 0 | 0 |
+| exec::cache_scheduler::planning | 3087 | 0 | 0 | 0 | 0 | 0 | 0 |
 | exec::cache_scheduler::prefix_cache | 3270 | 0 | 0 | 57 | 0 | 0 | 0 |
 | exec::cache_scheduler::reclamation | 2395 | 0 | 0 | 0 | 0 | 0 | 0 |
-| exec::cache_scheduler::request_lifecycle | 1334 | 0 | 0 | 0 | 0 | 0 | 0 |
+| exec::cache_scheduler::request_lifecycle | 1286 | 0 | 0 | 0 | 0 | 0 | 0 |
 | exec::cache_scheduler::types | 28 | 0 | 0 | 0 | 0 | 0 | 0 |
 | exec::dense_swiglu_decoder | 758 | 0 | 0 | 0 | 0 | 23 | 0 |
 | exec::dense_swiglu_model | 790 | 0 | 0 | 60 | 0 | 46 | 0 |
@@ -156,7 +156,7 @@ See [setup](../docs/setup.md#cpu-side-checks) for CPU verification, regression, 
 | spec | 0 | 0 | 0 | 0 | 0 | 60 | 0 |
 | **total** | **22891** | **416** | **2869** | **42100** | **682** | **16906** | **127** |
 
-Function counts: 141 verified exec fns, 13 host-only unverified exec fns, 58 trusted exec fns (external_body), 851 checked proof fns, 58 trusted proof fns, 1348 spec fns, 127 uninterpreted spec fns.
+Function counts: 144 verified exec fns, 13 host-only unverified exec fns, 58 trusted exec fns (external_body), 851 checked proof fns, 58 trusted proof fns, 1348 spec fns, 127 uninterpreted spec fns.
 
 The authoritative `make verify-engine` gate additionally cross-checks every active trusted source declaration against the typed Function/Datatype modes in Verus's emitted VIR; source accounting is not the sole inventory mechanism.
 

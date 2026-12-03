@@ -3,8 +3,8 @@
 use std::{env, fs, path::Path, time::Instant};
 use pyo3::{prelude::*, types::PyAnyMethods};
 use serde_json::{json, Value};
-use vosti_verus::{engine::Engine, request_state::{AdmissionStatus, NewRequest},
-    tensor_runtime::{self as RT, CudaGraphOverlay}, crate::types::BLOCK_SIZE};
+use vosti_verus::{exec::{engine::Engine, request_state::{AdmissionStatus, NewRequest}},
+    boundary::tensor_runtime::{self as RT, CudaGraphOverlay}, types::BLOCK_SIZE};
 use vosti_verus::boundary::model_families::{gemma3, gemma4, llama3};
 
 mod engine_setup { include!(env!("VOSTI_ALIGNED_ENGINE_SETUP")); }
@@ -45,7 +45,7 @@ fn main() {
     let data: Value = serde_json::from_str(&fs::read_to_string(env::var("ALIGNED_INPUTS").unwrap()).unwrap()).unwrap();
     let out = env::var("ALIGNED_OUTPUT").unwrap(); let out = Path::new(&out);
     fs::create_dir_all(out).unwrap();
-    let (model, bundle, device) = engine_setup::deployment_environment("");
+    let (model, bundle, device) = engine_setup::deployment_environment();
     let family = data["checkpoint"]["model"].as_str().unwrap();
     let (weights, runtime, perms, config) = match family {
         "gemma3" => gemma3::deployment::qualify_checkpoint(gemma3::deployment::load_checkpoint(&model, &device), &bundle),
@@ -54,8 +54,9 @@ fn main() {
         _ => panic!("unsupported matrix family"),
     };
     let arch = match family { "gemma3" => "gemma3_text", "gemma4" => "gemma4_text", _ => "llama3" };
+    let blocks = engine_setup::configured_blocks(&weights, &device, Some(1152));
     let (mut engine, overlay) = engine_setup::initialize_qualified_engine(arch, 4,
-        engine_setup::env_u64("VOSTI_NUM_BLOCKS",1152), weights, runtime, perms, config, vec![]);
+        blocks, weights, runtime, perms, config, vec![]);
     assert!(overlay.is_some());
     let mut next_id = 0;
     for case in data["cases"].as_array().unwrap() {

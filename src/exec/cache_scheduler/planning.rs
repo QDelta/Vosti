@@ -83,9 +83,8 @@ impl CacheScheduler {
     }
 
     // Isolate the cache-pressure policy from the admission loop. The first
-    // match sizes reclamation from the exact fresh suffix; the returned match
-    // is obtained after reclamation and is therefore the only one admission
-    // may attach. The frame contract is exactly what planning's persistent
+    // match sizes reclamation from the exact fresh suffix. If reclamation
+    // can change the cache, rematch before attaching any pages. The frame contract is exactly what planning's persistent
     // scheduler invariants need to transport across zero-ref leaf eviction.
     #[verifier::spinoff_prover]
     fn prepare_prefill_match_under_pressure(
@@ -171,13 +170,13 @@ impl CacheScheduler {
             };
             let fresh = Self::fresh_prefill_blocks(prompt_tokens, &tentative);
             let required = fresh.saturating_add(commit_debt).saturating_add(inc);
-            let _reclaimed = self.reclaim_cached_leaves_until(required);
-        } else {
-            proof {
-                lemma_positive_provenance_origin_refl(self);
+            if required > self.free_blocks && self.cached_queue.len > 0 {
+                let _reclaimed = self.reclaim_cached_leaves_until(required);
+                return self.match_cached_prefix(prompt_tokens, excluded);
             }
         }
-        self.match_cached_prefix(prompt_tokens, excluded)
+        proof { lemma_positive_provenance_origin_refl(self); }
+        tentative
     }
 
     // Additional physical pages needed if this request uses its entire output
@@ -795,10 +794,8 @@ impl CacheScheduler {
             decreases self.waiting@.len(),
         {
             proof { lemma_free_queue_token_to_valid(self); }
-            // Match once to size pressure from the exact fresh suffix, reclaim
-            // from the intrusive queue, then rematch.  Only the second match is
-            // attached, so eviction order can change hit rate but never the
-            // validity of the reuse certificate.
+            // Match the exact fresh suffix and reclaim only under pressure.
+            // Admission uses a match against the post-reclamation cache.
             let pressure_rid = self.waiting[0];
             let mut pressure_match: Vec<BlockId> = Vec::new();
             let pressure_state_opt = self.live_requests.get(&pressure_rid);

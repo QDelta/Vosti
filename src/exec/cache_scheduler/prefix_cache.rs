@@ -3141,10 +3141,8 @@ impl CacheScheduler {
     // Scan for reusable pages. Walk the
     // prompt's full blocks left to right, chain-hash, look up a registered
     // candidate, check its exact physical prefix provenance, and token-compare
-    // it; collect matching block ids until the
-    // first miss.  Guards: never take a candidate twice (keeps the future
-    // residency's block_ids duplicate-free with no hash-injectivity
-    // argument), and always leave at least one prompt position uncached so
+    // it. Stop on the first miss. Strictly increasing provenance depths
+    // imply unique physical IDs. Leave at least one prompt position uncached so
     // a partial prefill still has a query row to sample from. This scan is read-only;
     // the subsequent allocation bumps refcounts and allocates the suffix.
     // The parent/depth check plus token comparison makes reuse collision-safe:
@@ -3266,54 +3264,27 @@ impl CacheScheduler {
                 assert(self.blocks@[cand].tokens@.len() == BLOCK_SIZE_SPEC as int);
                 assert((j as u64) < u64::MAX);
             }
-            let (cand_depth, cand_parent) = match self.blocks.get(&cand) {
-                Some(e) => (e.prefix_depth, e.parent_block),
+            let entry = match self.blocks.get(&cand) {
+                Some(entry) => entry,
                 None => {
                     proof { assert(false); }
-                    (0, None)
+                    break;
                 },
             };
             let expected_parent = if j == 0 { None } else { Some(out[j - 1]) };
-            if cand_depth != j as u64 + 1
-                || cand_parent != expected_parent
-            {
+            if entry.prefix_depth != j as u64 + 1 || entry.parent_block != expected_parent {
                 break;
             }
+            // Every earlier page was accepted at its own depth. A page at
+            // depth j+1 cannot already occur in the prefix of length j.
             proof {
-                assert(cand_depth as int == j as int + 1);
-                assert(cand_parent
-                    == if j as int == 0 { None } else { Some(out@[j as int - 1]) });
-            }
-            // Duplicate guard: never reuse the same physical block twice.
-            let mut dup = false;
-            let mut q: usize = 0;
-            while q < out.len()
-                invariant
-                    q <= out@.len(),
-                    dup == (exists|t: int| 0 <= t < q as int && out@[t] == cand),
-                decreases out@.len() - q,
-            {
-                if out[q] == cand {
-                    dup = true;
-                    proof {
-                        assert(out@[q as int] == cand);
+                assert(!out@.contains(cand)) by {
+                    if out@.contains(cand) {
+                        let t = out@.index_of(cand);
+                        assert(out@[t] == cand);
+                        assert(self.blocks@[out@[t]].prefix_depth as int == t + 1);
                     }
                 }
-                q += 1;
-            }
-            if dup {
-                break;
-            }
-            // TOKEN COMPARE: the candidate must hold exactly this prompt block.
-            let cand_tokens_len = match self.blocks.get(&cand) {
-                Some(e) => e.tokens.len(),
-                None => {
-                    proof { assert(false); }
-                    0
-                },
-            };
-            proof {
-                assert(cand_tokens_len as int == BLOCK_SIZE_SPEC as int);
             }
             let mut all_match = true;
             let mut o: usize = 0;
@@ -3323,6 +3294,7 @@ impl CacheScheduler {
                     n as int == prompt_tokens@.len(),
                     (start as int) == (j as int) * 64,
                     (j as int + 1) * 64 <= n as int,
+                    *entry == self.blocks@[cand],
                     self.blocks@.contains_key(cand),
                     self.blocks@[cand].tokens@.len() == BLOCK_SIZE_SPEC as int,
                     all_match ==> forall|t: int| 0 <= t < o as int
@@ -3330,14 +3302,7 @@ impl CacheScheduler {
                             == #[trigger] prompt_tokens@[start as int + t],
                 decreases BLOCK_SIZE_SPEC as int - o as int,
             {
-                let block_tok = match self.blocks.get(&cand) {
-                    Some(e) => e.tokens[o],
-                    None => {
-                        proof { assert(false); }
-                        0
-                    },
-                };
-                if block_tok != prompt_tokens[start + o] {
+                if entry.tokens[o] != prompt_tokens[start + o] {
                     all_match = false;
                 }
                 proof {
@@ -3409,8 +3374,6 @@ impl CacheScheduler {
                             assert(t == out_pre.len());
                             assert(t == j as int);
                             assert(out@[t] == cand);
-                            assert(cand_depth == self.blocks@[cand].prefix_depth);
-                            assert(cand_parent == self.blocks@[cand].parent_block);
                             assert(self.blocks@[cand].prefix_depth as int == t + 1);
                             if t == 0 {
                                 assert(expected_parent == Option::<BlockId>::None);

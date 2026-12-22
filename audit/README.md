@@ -1,55 +1,56 @@
-# Audit manifests
+# Audit records
 
-This directory records the claimed properties, their supporting declarations,
-and model-family interfaces. Audits check these records against the source;
-Verus and the kernel verifier check the proofs separately.
+The [claim ledger](claims.md) identifies what the engine proof assumes and
+which checked functions call each kernel theorem. The [trusted computing
+base](tcb.md) lists the trusted declarations, source locations and tools.
+Run `make verify` to check the proofs.
 
-| Path | Ownership | Purpose | Primary check |
-| --- | --- | --- | --- |
-| [claims.md](claims.md) | Generated | Maps reviewed claims to supporting entrypoints, imports, and trusted declarations. | `python3 scripts/audit/claim_ledger.py` |
-| [tcb.md](tcb.md) | Generated | Inventories checked code, external boundaries, and verification tooling. | `python3 scripts/audit/tcb.py --check` |
-| `claim_surface.json` | Manually reviewed | Enumerates the intent-trusted properties, supporting checked entrypoints, deployment assumptions, certificate-consumer roles, source-pinned trusted declarations, runtime boundaries, and external types. | `python3 scripts/audit/claim_ledger.py` |
-| `model_architecture_ownership.json` | Manually reviewed | Lists supported families, proof compositions, qualification inventories, and shared kernel interfaces with their generators and consumers. | `uv run --locked python scripts/project.py architecture` |
-| `attention_kernel_interfaces.json` and `*_kernel_interface.json` | Generated | Shared operator receipts bind qualified kernel cases, annotation-derived propositions, generated Verus interfaces, and representation obligations. Families contribute cases, not separate interface copies. | `make verify-kernels` and `python3 scripts/audit/claim_ledger.py` |
+## Sources and generated files
 
-The architecture check rejects missing adapter operations, shared-signature
-disagreement, forbidden Rust imports/dispatch, and incomplete certificate
-inventories. It does not prescribe private helper layouts or model coverage in
-tests and benchmarks. Compilation and proof gates check the actual contracts;
-the source audit alone cannot establish behavior.
+| File | Purpose | How to check it |
+| --- | --- | --- |
+| [`claim_surface.json`](claim_surface.json) | Reviewed properties, deployment assumptions, trusted declarations and their source digests | `python3 scripts/audit/claim_ledger.py` |
+| [`model_architecture_ownership.json`](model_architecture_ownership.json) | Registered families, proof compositions, kernel cases and shared interfaces | `uv run --locked python scripts/project.py architecture` |
+| `attention_kernel_interfaces.json` and `*_kernel_interface.json` | Generated receipts linking kernel cases, annotations, Verus interfaces and representation assumptions | `make verify-kernels` |
+| [`claims.md`](claims.md) | Generated ledger of properties, assumptions and direct callers | `python3 scripts/audit/claim_ledger.py` |
+| [`tcb.md`](tcb.md) | Generated source inventory and counts | `python3 scripts/audit/tcb.py --check` |
 
-The claim ledger distinguishes two certificate roles:
+The architecture check compares the registry with family modules, deployment
+assembly, certificate coverage, imports and dispatch sites. Rust and Verus
+check signatures and proof obligations. Python tests exercise loading and
+deployment.
 
-- `claim_supporting` records at least one explicitly enumerated direct call
-  from a checked consumer module.
-- `qualification_only` has no such checked consumer and is not presented as a
-  theorem-proof dependency.
+The ledger uses `claim_supporting` for a certificate with at least one
+direct call from a checked module. A `qualification_only` certificate has no
+such caller. The audit checks the list of direct calls. It does not establish
+a transitive path from every import to a top-level theorem.
 
-This classification records direct calls. It is not a
-formally verified transitive call graph from every certificate to a top-level
-property.
+The TCB inventory counts nonblank Python lines that do not start with
+`#` or `//` after indentation. This includes docstrings. The
+[paper's source counts](../scripts/effort/README.md) exclude docstrings
+and include structured kernel annotations. Use the paper counter to
+reproduce the table.
+
+## Source bindings
+
+The [kernel catalog](../python/vosti_kernels/kernel_catalog.json) records
+digests of whole kernel and support files. Each model family's `scope.json`
+also identifies the Rust and Python code that connects a kernel to the
+engine. The [binding check](../scripts/audit/runtime_bridge_scope.py) hashes
+the text between `@kernel-bridge-begin` and `@kernel-bridge-end`, including
+comments and whitespace.
 
 ## Updating the records
 
-Edit the two reviewed JSON manifests only as an intentional claim or ownership
-change. Do not hand-edit generated interface receipts or `audit/claims.md`. After a
-kernel proof, specialization scope, or claim-surface change, run:
+When a claim, trusted declaration or family changes, check the implementation
+against its contract before updating the corresponding manifest or digest.
 
-```bash
-make generate
-uv run --locked python scripts/project.py architecture
-python3 scripts/audit/claim_ledger.py
-```
+- For a change to kernel interfaces or specializations, run `make generate`.
+  It verifies the inventory and writes the contracts, receipts and ledger.
+- For a change confined to the claim manifest, regenerate the ledger with
+  `python3 scripts/audit/claim_ledger.py --write`.
+- To refresh the source counts, run `python3 scripts/audit/tcb.py`.
 
-`make generate` qualifies the complete shared kernel inventory, writes the
-generated contracts and interface receipts, and renders `audit/claims.md`. Review
-the generator inputs and every generated diff together.
-
-`python3 scripts/audit/claim_ledger.py` validates source, scope, digest, import, trusted-interface,
-checked-consumer, and declaration linkage. It does not rerun Verus or the
-kernel verifier. Use `make verify` for both provers or `make check` for the
-complete CPU gate. Regenerate the separate trust inventory in
-`audit/tcb.md` with `python3 scripts/audit/tcb.py`.
-
-See [claims.md](claims.md), [tcb.md](tcb.md), and
-[deployment](../docs/deployment.md) for the remaining trusted components.
+Review the generated diff alongside its inputs. [`make check`](../docs/setup.md#cpu-side-checks)
+runs both verifiers, checks the ledger and runs the CPU suites. TCB counts
+and [paper accounting](../scripts/effort/README.md) have separate checks.

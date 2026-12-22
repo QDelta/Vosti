@@ -1,4 +1,5 @@
-"""One preparation CLI retains distinct CPU-only workload/trial presets."""
+"""Check the serving workload and trial presets without starting a server."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -33,6 +34,26 @@ def test_dispatch_uses_the_selected_preset_without_work(monkeypatch, tmp_path, p
     assert args.preset == preset and args.output == output
     assert parser is args.command_parser
     assert not output.exists()
+
+
+def test_phase_trials_use_the_workload_matrix(monkeypatch, tmp_path):
+    cells = prepare.phase_cells()
+    records = [dict(cell=cell, workload=f'{index}.json') for index, cell in enumerate(cells)]
+    index = tmp_path / 'index.json'
+    index.write_text(json.dumps(dict(records=records)))
+    monkeypatch.setattr('transformers.AutoTokenizer.from_pretrained', Mock())
+    monkeypatch.setattr(prepare, 'validate_jobs', Mock())
+    monkeypatch.setattr(prepare.subprocess, 'check_output', Mock(return_value='revision'))
+    args = ['phase-trials', '--stack-root', '/stack', '--workloads', str(tmp_path), '--output']
+    prepare.main([*args, str(tmp_path / 'complete')])
+    plan = json.loads((tmp_path / 'complete' / 'plan.json').read_text())
+    assert plan['cell_count'] == len(cells) * len(prepare.EXECUTION_CONFIGS)
+
+    # Keep the total unchanged but move one job to a different checkpoint.
+    records[0]['cell']['checkpoint'] = records[-1]['cell']['checkpoint']
+    index.write_text(json.dumps(dict(records=records)))
+    with pytest.raises(ValueError, match='workloads per checkpoint'):
+        prepare.main([*args, str(tmp_path / 'miscounted')])
 
 
 @pytest.mark.parametrize('preset, options', PRESETS)

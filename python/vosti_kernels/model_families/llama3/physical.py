@@ -1,4 +1,4 @@
-"""Text-only Llama 3 physical weight contracts."""
+"""Validate the shapes, types and layout of Llama 3 weights."""
 
 from __future__ import annotations
 

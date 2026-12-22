@@ -1,4 +1,4 @@
-//! Gemma3 executable model-forward readiness contract.
+//! Preconditions for executing a Gemma 3 forward pass.
 
 use crate::model_config::ModelArchitecture;
 use crate::boundary::model_families::gemma3 as GEMMA_BOUNDARY;

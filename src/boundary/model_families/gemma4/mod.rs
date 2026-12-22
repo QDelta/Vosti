@@ -1,4 +1,4 @@
-//! Dense text-only Gemma-4 weight binding. Engine admission is separate.
+//! Connect Gemma 4 text weights and runtime operations to the engine.
 
 pub mod config;
 pub mod weights;

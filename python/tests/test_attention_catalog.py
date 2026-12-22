@@ -26,17 +26,19 @@ def test_catalog_covers_current_qualification_inventories():
     manifest = json.loads((ROOT / "audit/attention_kernel_interfaces.json").read_text())
     body = (ROOT / "src/boundary/backend_certificates/attention.rs").read_text()
     assert manifest["generated_body_sha256"] == hashlib.sha256(body.encode()).hexdigest()
+    cases = selected_cases()
     expected = [dict(source=c["source"], kernel=c["kernel"], constants=constants, families=sorted(owners))
-                for c, constants, owners in selected_cases()]
+                for c, constants, owners in cases]
     assert [{k: v for k, v in item.items() if k != "execution_identity"}
             for item in manifest["inventory_contributions"]] == expected
     assert {item["execution_identity"] for item in manifest["inventory_contributions"]} == {
         impl["execution_identity"] for impl in attention_implementation_records(manifest)}
-    assert {(x["sliding_window"], x["head_dim"]) for x in manifest["interfaces"]} == {
-        (True, 128), (True, 256)}
-    assert {(x["head_dim"], x["pack"]) for x in manifest["split_gqa"]} == {
-        (128, 2), (128, 3), (128, 4), (128, 8), (256, 2), (512, 8), (512, 16),
-        (128, None), (256, None), (512, None),
+    assert {x["head_dim"] for x in manifest["interfaces"] if x["sliding_window"]} == {
+        k["D_HEAD"] for c, k, _ in cases if c["wrapper"] == "paged_attention_swa"
+    }
+    assert {(x["stage"], x["head_dim"], x["pack"]) for x in manifest["split_gqa"]} == {
+        (c["wrapper"].removeprefix("gqa_"), k["D_HEAD"], k.get("PACK"))
+        for c, k, _ in cases if c["wrapper"] in {"gqa_split", "gqa_merge"}
     }
     assert len(attention_implementation_records(manifest)) == len(expected)
     dispatch = body.split("// Geometry dispatch is shared across architectures.", 1)[1]

@@ -1,4 +1,4 @@
-"""Qwen3 adapter for the shared qualified dense runtime capability."""
+"""Connect Qwen3 primitives to the shared dense runtime."""
 
 from __future__ import annotations
 

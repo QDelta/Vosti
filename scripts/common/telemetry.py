@@ -1,4 +1,4 @@
-"""Shared fail-closed helpers for benchmark GPU telemetry records."""
+"""Check that a benchmark run recorded complete GPU telemetry."""
 
 from __future__ import annotations
 

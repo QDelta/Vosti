@@ -1,7 +1,5 @@
-//! Internal vocabulary for pairwise continuation prefix agreement.
-//!
-//! Arbitrary stable starts may include generated history. This is supporting
-//! proof machinery, not a second public definition of serving determinism.
+//! Inputs and observations for comparing two request continuations.
+//! The starting histories can include previously generated tokens.
 
 pub use crate::boundary::sampler::SamplerState;
 pub use crate::types::{RequestId, TokenId};

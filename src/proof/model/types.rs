@@ -184,9 +184,9 @@ pub struct DenseCompositionRepr {
     pub tie_word_embeddings: bool,
 }
 
-// Proof-visible configuration of the dense pre-norm, full-attention, SwiGLU
-// decoder shared by Qwen3 and Llama3. Closed architecture variants retain
-// family identity; this record contains only the reusable composition data.
+// Qwen3 and Llama 3 share this dense decoder with pre-normalization,
+// full attention and SwiGLU. The enclosing architecture variant identifies
+// the family.
 pub struct DenseSwiGluDecoderConfigRepr {
     pub geometry: DenseGeometryRepr,
     pub rms_norm: RmsNormConfigRepr,
@@ -323,9 +323,8 @@ pub closed spec fn qwen3_config_valid(
     }
 }
 
-// Llama 3.1/3.3 and Llama 3.2 share one forward composition but use two
-// reviewed Llama3-RoPE factors. Geometry and the tied-weight loading choice
-// remain explicit; exact checkpoint profiles close the executable scope.
+// The Llama 3 profiles use the same forward pass with two RoPE factors.
+// Each profile fixes the factor, head geometry and whether weights are tied.
 pub closed spec fn llama3_config_valid(
     config: Llama3ModelWeightsExtensionRepr,
 ) -> bool {
@@ -954,9 +953,8 @@ pub open spec fn model_weights_architecture_repr_valid(
     }
 }
 
-// Gemma-4 participates in the semantic and deployment identity sums. Physical
-// weight/runtime binding and exact kernel qualification are separate engine
-// admission obligations; a semantic tag is not a serving capability.
+// The Gemma 4 tag identifies the model and deployment. Admission also
+// checks the physical weights, runtime binding and kernel qualifications.
 pub struct Gemma4DeploymentConfigRepr {
     pub geometry: DenseGeometryRepr,
     pub global_attention_geometry: AttentionGeometryRepr,

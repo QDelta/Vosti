@@ -1,4 +1,4 @@
-# Environment image: mount a clean checkout at /workspace (see docs/artifact.md).
+# Mount the checkout at /workspace as described in docs/artifact.md.
 FROM ghcr.io/astral-sh/uv:0.12.4 AS uv
 FROM python:3.12-slim-trixie
 

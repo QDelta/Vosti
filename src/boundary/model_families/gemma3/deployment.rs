@@ -1,4 +1,4 @@
-//! Text-only Gemma3 checkpoint loading and checked deployment assembly.
+//! Load a Gemma 3 checkpoint and check its deployment for text inference.
 
 use crate::model_config::{AttentionKind, DenseGeometry, FloatParameterBits, ModelArchitecture, ModelConfig};
 use crate::boundary::model_families::gemma3::config::Gemma3Config;

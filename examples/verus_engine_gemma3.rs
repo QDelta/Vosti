@@ -1,4 +1,4 @@
-// Text-only Gemma 3 inference through the architecture-dispatched Engine.
+// Gemma 3 text inference with the Vosti engine.
 
 use vosti_verus::boundary::model_families::gemma3::deployment as GEMMA_DEPLOYMENT;
 

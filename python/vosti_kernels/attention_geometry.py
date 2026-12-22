@@ -1,4 +1,4 @@
-"""Immutable model-static geometry, independent of runtime token/batch sizes."""
+"""Describe attention shapes fixed by a model before requests arrive."""
 
 # @kernel-bridge-begin vosti_kernels::attention_geometry
 from dataclasses import dataclass

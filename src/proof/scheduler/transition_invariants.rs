@@ -639,10 +639,9 @@ pub open spec fn pre_commit_tails_exclusive(cs: &CacheScheduler) -> bool {
         }
 }
 
-// Per-row page exclusivity of an admitted (non-pre-running) request at plan
-// exit: every SUFFIX page (the row's write targets) has refcount 1, and
-// each one's hash is either 0 (unregistered) or recorded in the same-step
-// exclusion list, so later admissions in the same plan cannot bump it.
+// During admission, every suffix page has one owner. A later request
+// cannot match it if its hash is zero or excluded. The planner keeps
+// these pages unpublished until it finishes choosing prefixes.
 pub open spec fn admitted_pages_exclusive_at(
     post: &CacheScheduler,
     sched: Seq<RequestId>,
@@ -824,11 +823,9 @@ pub proof fn lemma_refcount_one_excludes_other_holder(
     }
 }
 
-// Entries still visible to matching (not in the same-step exclusion set) come
-// from the pre-plan registry, with the immutable content/provenance fields
-// unchanged. Refcounts may increase as later requests reuse a page. This is
-// the direction needed for sound reuse; it does not claim every pre entry is
-// still present.
+// Every visible entry comes from the index at plan entry. Its tokens
+// and provenance stay fixed, though reuse can increase its reference
+// count and reclamation can remove other entries.
 #[verifier::opaque]
 pub open spec fn registry_entries_from_pre(
     pre: &CacheScheduler,
@@ -1804,11 +1801,10 @@ pub open spec fn reused_prefix_origin(
     }
 }
 
-// Convert the iteration-local allocation result into a pre-plan fact.  The
-// same-step exclusion premise is essential: without it a later request could
-// appear to reuse a page registered earlier in this very forward batch.  The
-// result is opaque so its prefix-depth quantifier cannot cross-contaminate the
-// large `plan` loop query.
+// Relate one allocation to the index at plan entry. The two exclusion
+// premises let us reason only about entries visible to matching. The
+// planner supplies an empty exclusion list by delaying publication.
+// Opacity keeps the depth quantifier local to this proof.
 pub proof fn lemma_reused_prefix_from_pre(
     pre: &CacheScheduler,
     before: &CacheScheduler,

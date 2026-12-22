@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Validate and render the closed serving-determinism claim ledger.
+"""Check the serving claims against the source and render audit/claims.md.
 
-This checker is intentionally independent of the kernel proof driver.  The
-driver proves kernels and emits canonical import records; this module checks
-those records against the framework catalog, generated Verus axioms, explicit
-checked consumers, top-level theorem spans, and the complete external runtime
-function/type inventory.  It improves fail-closed traceability, but does not
-turn source attestation or an ``external_body`` import into a formal proof.
+The kernel verifier produces import records. This tool checks them against
+the catalog, Verus declarations, checked callers and reviewed theorem spans.
+It also matches the complete inventory of trusted declarations.
 """
 
 from __future__ import annotations
@@ -16,7 +13,6 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,12 +20,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.audit.tcb import (
-    rust_module_name,
     rust_source_files,
     scan_external_type_records,
-    scan_external_types,
-    scan_rust,
-    scan_rust_trust,
     scan_rust_trust_records,
 )
 from scripts.verification.kernel_interface_registry import load_registry, rectangular_operators_from_source
@@ -39,13 +31,11 @@ from scripts.audit.kernel_interface_audit import (validate_attention_interface, 
 
 
 SURFACE_PATH = ROOT / "audit" / "claim_surface.json"
-OWNERSHIP_PATH = ROOT / "audit" / "model_architecture_ownership.json"
 RUNTIME_BRIDGE_SCOPE_PATH = (
     ROOT / "python" / "vosti_kernels" / "runtime_bridge_scope.json"
 )
 BOUNDARY_ROOT = (ROOT / "src" / "boundary").resolve()
 DOC_PATH = ROOT / "audit" / "claims.md"
-KERNEL_SOURCE_ROOT = ROOT / "kernels" / "triton_kernels"
 
 SURFACE_FIELDS = {
     "schema_version",
@@ -142,13 +132,6 @@ def unique_strings(value, description: str, *, allow_empty: bool = False) -> lis
         description,
     )
     return value
-
-
-def canonical_sha256(value) -> str:
-    payload = json.dumps(value, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
-
 
 
 def marked_body(source: str, name: str, marker: str) -> str:
@@ -319,7 +302,28 @@ def referenced_span(attestation: str, span_name: str, contracts: dict, bridges: 
     return True
 
 
-def validate_runtime_inventory(surface: dict, scope: dict) -> tuple[list[dict], list[dict]]:
+def production_trust_records() -> dict[str, dict]:
+    """Collect fresh source records once for all four inventories in this audit."""
+    declarations = {}
+    for path in rust_source_files(ROOT / "src"):
+        records = scan_rust_trust_records(path)
+        records.extend(dict(item, category="external-type") for item in scan_external_type_records(path))
+        require(not records or BOUNDARY_ROOT in path.resolve().parents,
+                f"trusted declaration outside src/boundary: {path.relative_to(ROOT)}")
+        for record in records:
+            identity = record["identity"]
+            require(identity not in declarations, f"duplicate trusted declaration identity {identity!r}")
+            declarations[identity] = record
+    return declarations
+
+
+def _identities(declarations: dict[str, dict], category: str) -> set[str]:
+    return {name for name, record in declarations.items() if record["category"] == category}
+
+
+def validate_runtime_inventory(
+    surface: dict, scope: dict, declarations: dict[str, dict],
+) -> tuple[list[dict], list[dict]]:
     entries = surface["trusted_runtime_boundaries"]
     require(isinstance(entries, list), "malformed runtime inventory")
     declared = {}
@@ -347,12 +351,7 @@ def validate_runtime_inventory(surface: dict, scope: dict) -> tuple[list[dict], 
                 prefix, owner = attestation.split(":", 1)
                 (used_contracts if prefix == "engine_kernel_contract" else used_bridges).add(owner)
         declared[item] = entry
-    actual = {
-        record["identity"]
-        for path in rust_source_files(ROOT / "src")
-        for record in scan_rust_trust_records(path)
-        if record["category"] == "exec-trusted"
-    }
+    actual = _identities(declarations, "exec-trusted")
     require(set(declared) == actual, "trusted runtime function inventory is not closed")
     require(used_contracts == set(contracts), "not every engine kernel contract covers a runtime boundary")
     require(used_bridges == set(bridges), "not every trusted runtime bridge covers a runtime boundary")
@@ -365,11 +364,7 @@ def validate_runtime_inventory(surface: dict, scope: dict) -> tuple[list[dict], 
         require(entry["class"] in TYPE_CLASSES and entry["scope"] in SCOPES, "invalid external type class/scope")
         require(entry["item"] not in declared_types, f"duplicate external type {entry['item']!r}")
         declared_types[entry["item"]] = entry
-    actual_types = {
-        record["identity"]
-        for path in rust_source_files(ROOT / "src")
-        for record in scan_external_type_records(path)
-    }
+    actual_types = _identities(declarations, "external-type")
     require(set(declared_types) == actual_types, "trusted external type inventory is not closed")
     return entries, type_entries
 
@@ -399,49 +394,20 @@ def _validate_declaration_entries(
 
 
 def validate_trusted_declaration_inventory(
-    surface: dict,
+    surface: dict, declarations: dict[str, dict],
 ) -> tuple[list[dict], list[dict], dict[str, str]]:
-    actual_proofs = set()
-    actual_uninterpreted = set()
-    actual_digests = {}
-    for path in rust_source_files(ROOT / "src"):
-        trust_records = scan_rust_trust_records(path)
-        type_records = scan_external_type_records(path)
-        require(
-            not (trust_records or type_records)
-            or BOUNDARY_ROOT in path.resolve().parents,
-            f"trusted declaration outside src/boundary: {path.relative_to(ROOT)}",
-        )
-        for identity, category, _, _ in scan_rust_trust(path):
-            if category == "proof-trusted":
-                actual_proofs.add(identity)
-            elif category == "uninterp":
-                actual_uninterpreted.add(identity)
-        for record in trust_records:
-            identity = record["identity"]
-            require(
-                identity not in actual_digests,
-                f"duplicate trusted declaration identity {identity!r}",
-            )
-            actual_digests[identity] = record["source_sha256"]
-        for record in type_records:
-            identity = record["identity"]
-            require(
-                identity not in actual_digests,
-                f"duplicate trusted declaration identity {identity!r}",
-            )
-            actual_digests[identity] = record["source_sha256"]
+    actual_digests = {name: record["source_sha256"] for name, record in declarations.items()}
     proofs = _validate_declaration_entries(
         surface["trusted_proof_boundaries"],
         description="trusted proof",
         classes=PROOF_CLASSES,
-        actual=actual_proofs,
+        actual=_identities(declarations, "proof-trusted"),
     )
     uninterpreted = _validate_declaration_entries(
         surface["uninterpreted_specifications"],
         description="uninterpreted specification",
         classes=UNINTERPRETED_CLASSES,
-        actual=actual_uninterpreted,
+        actual=_identities(declarations, "uninterp"),
     )
     declared_digests = surface["trusted_declaration_source_sha256"]
     require(
@@ -576,14 +542,17 @@ def validate_all(surface: dict | None = None, imports: dict[str, dict] | None = 
         "top-level and supporting claim surfaces overlap",
     )
     assumptions = validate_assumptions(surface, claims + supporting)
-    proofs, uninterpreted, declaration_digests = validate_trusted_declaration_inventory(surface)
+    declarations = production_trust_records()
+    proofs, uninterpreted, declaration_digests = validate_trusted_declaration_inventory(surface, declarations)
     require({p["item"] for p in proofs if p["class"] == "kernel_certificate"} == set(imported),
             "trusted kernel-certificate inventory differs from generated raw imports")
     nonproduction = validate_nonproduction_trusted_inventory(surface)
     runtime_bridge_scope = read_json(RUNTIME_BRIDGE_SCOPE_PATH)
     require(set(runtime_bridge_scope) == {"schema_version", "bridges"}
             and runtime_bridge_scope["schema_version"] == 1, "unsupported runtime-bridge scope")
-    runtime, types = validate_runtime_inventory(surface, runtime_attestation_scope(runtime_bridge_scope))
+    runtime, types = validate_runtime_inventory(
+        surface, runtime_attestation_scope(runtime_bridge_scope), declarations,
+    )
     return {
         "claims": claims, "supporting": supporting, "assumptions": assumptions,
         "imports": imported, "consumers": consumers, "proofs": proofs,
@@ -592,6 +561,20 @@ def validate_all(surface: dict | None = None, imports: dict[str, dict] | None = 
     }
 
 
+def _render_claim(claim: dict) -> list[str]:
+    """List long names and conditions vertically so each statement fits on screen."""
+    source = claim["source_span"]["path"]
+    rows = [
+        f"### `{claim['name']}`", "",
+        f"[`{claim['item']}`](../{source})", "",
+        "| Field | Manifest entry |", "|---|---|",
+        f"| Role | `{claim['formalization_role']}` |",
+        f"| Method | `{claim['verification_status']}` |",
+    ]
+    for field, label in (("requires", "Premises"), ("ensures", "Conclusions"), ("limitations", "Scope")):
+        values = ", ".join(f"`{value}`" for value in claim[field])
+        rows.append(f"| {label} | {values} |")
+    return rows + [""]
 
 
 def render_markdown(ledger: dict) -> str:
@@ -601,23 +584,23 @@ def render_markdown(ledger: dict) -> str:
         for family in record["families"]
     )
     out = [
-        "# Serving-determinism property and audit ledger",
+        "# Serving determinism and its assumptions",
         "",
-        "Generated by `scripts/audit/claim_ledger.py` from the claim manifest, kernel imports, and trusted declarations. The script checks their source references and this document's freshness. Run the verification commands in [tcb.md](tcb.md) to check the proofs.",
+        "This ledger connects the [claim manifest](claim_surface.json) to the "
+        "[engine proof](../src/proof.rs), kernel certificates and trusted declarations. "
+        "`scripts/audit/claim_ledger.py` checks the references and generates this file. "
+        "Run `make verify` to check the proofs.",
         "",
-        "## How to read this ledger",
+        "## Coverage",
         "",
-        "- Review determines whether the property statements express the intended claim; `make verify` checks their proofs. The `verus_checked` label identifies the verification method, not a fresh result from this generator.",
-        "- A `claim_supporting` kernel certificate has at least one explicitly enumerated direct call from a checked consumer module. The ledger validates that complete direct-call set; it does not construct a transitive call graph to a top-level theorem.",
-        "- Every listed raw import has a checked consumer. Static implementations of the same interface have separate proof records.",
-        "- Each static implementation is separately qualified during the kernel gate and recorded in its interface receipt. The engine proof sees one fixed implementation's relational semantics, without block sizes or cross-configuration equality.",
-        "- Certificate counts are abstract imported-theorem counts, not specialization counts. Shared interfaces have no owning model family.",
+        f"The manifest lists {len(ledger['claims'])} properties, {len(ledger['supporting'])} "
+        f"supporting entry points and {len(ledger['assumptions'])} deployment assumptions.",
         "",
-        "## Coverage summary",
+        "The table counts imported theorems with direct checked callers. "
+        "A theorem can serve multiple families. Each implementation of an interface "
+        "has its own qualification record.",
         "",
-        f"The manifest lists {len(ledger['claims'])} properties, {len(ledger['supporting'])} supporting checked entrypoints, and {len(ledger['assumptions'])} deployment assumptions.",
-        "",
-        "| Family | Applicable shared raw imports |",
+        "| Family | Shared theorems with checked callers |",
         "|---|---:|",
     ]
     for family in sorted(
@@ -631,85 +614,85 @@ def render_markdown(ledger: dict) -> str:
             f"| `{family}` | {family_role_counts[family, 'claim_supporting']} |"
         )
     out.extend([
+        "", "## Properties", "",
+        "Reviewers judge whether each statement captures the intended property. "
+        "`verus_checked` names the verification method. Generating this ledger does not run Verus.",
         "",
-        "## Intent-trusted, Verus-checked properties",
-        "",
-        "Review establishes whether these statements capture the intended properties; Verus checks their proof bodies.",
-        "",
-        "| Property | Verus item | Formalization role | Verification | Preconditions exposed | Checked conclusion surface | Limitations |",
-        "|---|---|---|---|---|---|---|",
     ])
     for claim in ledger["claims"]:
-        out.append(
-            f"| `{claim['name']}` | `{claim['item']}` | "
-            f"`{claim['formalization_role']}` | `{claim['verification_status']}` | "
-            f"{', '.join(f'`{item}`' for item in claim['requires'])} | "
-            f"{', '.join(f'`{item}`' for item in claim['ensures'])} | "
-            f"{', '.join(f'`{item}`' for item in claim['limitations'])} |"
-        )
+        out.extend(_render_claim(claim))
     out.extend([
+        "## Supporting entry points and corollaries", "",
+        "These functions connect the proof to engine initialization, individual steps and traces.",
         "",
-        "## Supporting checked entrypoints and corollaries",
-        "",
-        "These functions connect the proofs to engine initialization and execution, and provide trace corollaries.",
-        "",
-        "| Entry point | Verus item | Preconditions exposed | Checked conclusion surface | Limitations |",
-        "|---|---|---|---|---|",
     ])
     for entry in ledger["supporting"]:
-        out.append(
-            f"| `{entry['name']}` | `{entry['item']}` | "
-            f"{', '.join(f'`{item}`' for item in entry['requires'])} | "
-            f"{', '.join(f'`{item}`' for item in entry['ensures'])} | "
-            f"{', '.join(f'`{item}`' for item in entry['limitations'])} |"
-        )
-    out.extend(["", "## Shared raw interfaces and checked consumers", "",
-        "| Interface | Applicable families | Imported raw theorem | Separate implementations | Analyzer premises | Direct checked consumers |",
-        "|---|---|---|---:|---|---|"])
+        out.extend(_render_claim(entry))
+    out.extend([
+        "## Imported theorems and direct callers", "",
+        "The audit checks each certificate against its source, specialization and generated module. "
+        "A `claim_supporting` certificate has at least one direct call from a checked module. "
+        "The ledger lists all such calls without inferring a transitive path to a top-level theorem.",
+        "",
+        "Each theorem applies to one fixed implementation at a time. "
+        "Sharing an interface does not establish equality between implementations.",
+        "",
+        "| Interface | Families | Imported theorem | Implementations | Analyzer premises | Direct checked callers |",
+        "|---|---|---|---:|---|---|",
+    ])
     for proof_name, record in sorted(ledger["imports"].items()):
         conditions = record["theory"]["analyzer_conditions"]
-        premises = [f"{c['kind']}: {c['label']} ({c['predicate_name']})" for c in conditions]
+        premises = [f"`{c['kind']}` {c['label']} (`{c['predicate_name']}`)" for c in conditions]
         out.append(
             f"| `{record['interface']}{('/' + record['module']) if record['module'] else ''}` | "
             f"{', '.join(record['families'])} | `{proof_name}` | "
-            f"{len(record['implementations'])} | {'; '.join(premises) or 'none'} | "
+            f"{len(record['implementations'])} | {'<br>'.join(premises) or 'none'} | "
             f"{', '.join(record['consumers'])} |"
         )
-    out.extend(["",
-        "Each row describes one interface for a fixed deployed implementation; it does not assert equality across configurations. The audit checks recorded sources, configurations, generated modules, proof imports, and direct checked callers. Verus and the kernel verifier run separately.",
-        "", "## Explicit deployment assumptions", ""])
+    out.extend(["", "## Deployment assumptions", ""])
     for assumption in ledger["assumptions"]:
-        out.append(f"- `{assumption['predicate']}` ({assumption['status']}): {assumption['scope']}")
-    out.extend(["", "## Trusted executable boundary inventory", "", "| Class | Claim-reachable | Deployment setup | Test only |", "|---|---:|---:|---:|"])
+        out.extend([f"### `{assumption['predicate']}` (`{assumption['status']}`)", "", assumption["scope"], ""])
+    out.extend(["## Trusted runtime functions", "", "| Class | Used by a claim | Deployment setup | Test only |",
+                "|---|---:|---:|---:|"])
     counts = Counter((entry["class"], entry["scope"]) for entry in ledger["runtime"])
     for class_name in sorted({entry["class"] for entry in ledger["runtime"]}):
         out.append(f"| `{class_name}` | {counts[class_name, 'claim_reachable']} | {counts[class_name, 'deployment_setup']} | {counts[class_name, 'test_only']} |")
     unattested = [entry["item"] for entry in ledger["runtime"] if entry["attestation"] == "none"]
     out.extend([
         "",
-        f"All {sum(entry['scope'] == 'claim_reachable' for entry in ledger['runtime'])} claim-reachable external executable functions are source-attested. Explicitly unattested non-claim functions: {', '.join(f'`{item}`' for item in unattested) or 'none'}.",
+        f"The audit checks source spans for all {sum(entry['scope'] == 'claim_reachable' for entry in ledger['runtime'])} "
+        "external functions used by the claims.",
         "",
-        f"The closed opaque external-type inventory contains {len(ledger['types'])} items.",
+        "The following functions have no source attestation and are outside the claims.",
         "",
-        "## Closed trusted proof and uninterpreted specification inventories",
+        *(f"- `{item}`" for item in unattested),
         "",
-        "| Declaration kind | Count |",
+        "## Trusted declarations",
+        "",
+        "| Kind | Count |",
         "|---|---:|",
+        f"| Opaque external types | {len(ledger['types'])} |",
         f"| Trusted proof functions | {len(ledger['proofs'])} |",
         f"| Uninterpreted specifications | {len(ledger['uninterpreted'])} |",
         "",
-        f"All {len(ledger['declaration_digests'])} external-body and uninterpreted declarations covered by this manifest are matched by qualified module/type/name identity and an exact SHA-256 digest of their attributes, signature, and body.",
+        f"The manifest identifies {len(ledger['declaration_digests'])} trusted declarations by qualified name "
+        "and a SHA-256 digest of the attributes, signature and body. "
+        f"It separately records {len(ledger['nonproduction'])} trusted declarations in `tests/` and `examples/` "
+        "that the production theorem excludes.",
         "",
-        f"A separate closed exclusion inventory source-pins {len(ledger['nonproduction'])} trust-bearing declarations under `tests/` and `examples/`; none is part of the production theorem surface.",
+        "## What remains trusted",
         "",
-        "## Remaining systemic TCB",
+        "- The kernel verifier translates Triton, analyzes regions, masks and dependencies, "
+        "and encodes solver queries. Its analyses and translation to Verus must be sound.",
+        "- Verus assumes the imported `external_body` contracts. Checked adapters prove "
+        "their premises and derive effects such as the logical KV scatter update.",
+        "- Host-only Rust and PyO3 functions are absent from the Verus intermediate representation (VIR). "
+        "The [trusted computing base](tcb.md) lists them separately.",
+        "- The proof assumes that Python and PyTorch objects, memory layouts, aliasing, "
+        "the compiler and CUDA implement the recorded semantics. It also assumes finite attention values.",
         "",
-        "- The kernel verifier, its Triton-to-IR translation, regional/mask/dependency analyses, and solver encoding must be sound.",
-        "- The listed trusted Verus proof functions remain `external_body` imports. Checked adapters can discharge generated raw domains, but this ledger does not prove the verifier's artifact-to-Verus translation.",
-        "- Host-only Rust/PyO3 functions are absent from Verus's VIR and from this `external_body` attestation table. They remain unverified executable TCB and are enumerated separately in [tcb.md](tcb.md).",
-        "- Python/Torch objects, allocation and physical representation/layout/non-aliasing correspondence, and compiler/CUDA behavior remain outside Verus. The logical KV scatter effect is derived from an annotation-generated import by checked adapters.",
-        "- The finite-value attention premise is assumed rather than established from runtime tensors.",
-        "- The trace theorems prove arbitrary caller-chosen finite safety and per-request common-prefix determinism, not scheduling fairness, progress, or completion.",
+        "The [theorem](../docs/verification.md) covers the common output prefix of any two legal finite executions. "
+        "It gives no fairness, progress or completion guarantee.",
         "",
     ])
     return "\n".join(out)
@@ -728,7 +711,7 @@ def main() -> None:
         require(actual == expected, "audit/claims.md is stale; run `python3 scripts/audit/claim_ledger.py --write`")
         print(
             f"Claim ledger passed: {len(ledger['claims'])} top-level claims, "
-            f"{len(ledger['supporting'])} supporting checked entrypoints, "
+            f"{len(ledger['supporting'])} supporting checked entry points, "
             f"{len(ledger['imports'])} imported certificates, "
             f"{len(ledger['proofs'])} trusted proof functions, "
             f"{len(ledger['uninterpreted'])} uninterpreted specifications, "

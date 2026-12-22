@@ -6,15 +6,15 @@ from ir.relational_verifier import verify_annotations
 with open("triton_kernels/matmul.py") as f:
     source = f.read()
 
-# Check the kernel uses only verifiable patterns (block_ptr, no raw pointers)
+# Check the supported Triton subset before translation.
 violations = validate_triton_subset(source, "matmul_kernel")
 assert not violations, violations
 
-# Translate Triton source to the verification IR
+# Inspect the typed operations that the verifier will analyze.
 kernel = translate_kernel_source(source, "matmul_kernel")
 print(pretty_kernel(kernel))
 
-# Prove row equivalence using @pre/@post annotations
+# Prove row equality from the pre and post clauses of the @verif goal.
 result = verify_annotations(
     source, "matmul_kernel", {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 32}
 )

@@ -1,8 +1,6 @@
-// Architecture-neutral benchmark loop for executable Engine examples.
-//
-// Model-family examples remain responsible only for loading and qualifying
-// their weights.  This module owns the common prepared-ID input format and the
-// timing boundary from request admission through completed output-token IDs.
+// Benchmark the engine from request admission to the last output token ID.
+// All model examples use the same input format and timing boundaries.
+// Each family loads and checks its own weights.
 
 use std::io::Write;
 use std::path::Path;

@@ -1,8 +1,7 @@
-"""Compose qualified raw attention interfaces behind model-geometry dispatch.
+"""Select attention interfaces by the tensor geometry of their checked adapters.
 
-The dispatch keys are inferred from the checked typed adapters, never from a
-model-family name. Every branch has a checked raw-to-mapped binding. Missing
-geometry is an explicit None, not an arbitrary fallback numerical operation.
+Every branch maps a qualified raw contract to the engine representation.
+An unknown geometry returns None.
 """
 
 from dataclasses import dataclass

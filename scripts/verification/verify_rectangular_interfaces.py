@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Qualify and assemble model-neutral rectangular kernel interfaces.
-
-The operator table selects source entrypoints, not manual theorem bindings.
-Types, domains and row semantics come from the qualified annotations.
+"""Verify row kernels and generate their shared interfaces.
+The operator table selects entry points. The annotations specify the
+types, domains and row behavior.
 """
 
 import argparse
@@ -94,14 +93,14 @@ def check_or_write(name, body, manifest, *, write=False):
             path.write_text(text)
         elif not path.is_file() or path.read_text() != text:
             raise ValueError(f"stale rectangular kernel interface: {path}")
-    print(f"Rectangular interface {name} " + ("updated" if write else "matches qualified sources")
-          + "; checked adapters additionally require Verus.")
+    print(f"Rectangular interface {name} " + ("updated." if write else "matches the verified sources."))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--interface", choices=sorted(OPERATORS), default="linear")
-    parser.add_argument("--write", action="store_true")
+    parser.add_argument("--write", action="store_true",
+                        help="Update the interface and manifest. Run make verify-engine to check the adapter.")
     args = parser.parse_args()
     check_or_write(args.interface, *generate(args.interface), write=args.write)
 

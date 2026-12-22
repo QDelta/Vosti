@@ -1,4 +1,4 @@
-"""Exact Gemma-4 profiles and model-static primitive call-site inventories."""
+"""Map supported Gemma 4 configurations to profiles and kernel calls."""
 
 from pathlib import Path
 

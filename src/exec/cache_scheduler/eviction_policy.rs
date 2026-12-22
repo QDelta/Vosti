@@ -1,9 +1,6 @@
-// Cache-eviction policy boundary.
-//
-// Correctness is expressed by `zero_ref_provenance_leaf`: only a resident,
-// zero-reference provenance leaf may be recycled.  The current O(1) policy
-// selects the intrusive cached-queue head.  The scheduler's topological queue
-// invariant proves that this policy choice is always correctness-eligible.
+// A page is safe to recycle when it is a resident provenance leaf with
+// no live references. Children precede parents in the cached queue, so
+// the scheduler can select the head in constant time.
 
 use super::types::CacheScheduler;
 use crate::{types::{BlockId}};

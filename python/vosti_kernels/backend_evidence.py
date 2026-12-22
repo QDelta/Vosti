@@ -1,4 +1,4 @@
-"""Architecture-neutral deployment identity and qualification utilities."""
+"""Identify the deployment environment and validate backend probe results."""
 
 from __future__ import annotations
 

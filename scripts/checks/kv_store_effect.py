@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CUDA falsifier for the shared qualified KV-scatter effect."""
+"""Check on CUDA that KV scatter writes the specified slots and preserves the rest."""
 
 from __future__ import annotations
 
@@ -214,7 +214,7 @@ def _check_case(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("family", choices=tuple(FAMILIES))
     args = parser.parse_args()
 

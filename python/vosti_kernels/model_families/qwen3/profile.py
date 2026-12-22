@@ -1,4 +1,4 @@
-"""Validated declarative scope for exact text-only Qwen3 profiles."""
+"""Map supported Qwen3 configurations to profiles and kernel calls."""
 
 from __future__ import annotations
 

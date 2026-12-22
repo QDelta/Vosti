@@ -1,4 +1,4 @@
-"""Exact cached-KV phase sweep; token IDs avoid tokenizer boundary drift."""
+"""Measure prefill and decode with exact cached lengths using token IDs."""
 from __future__ import annotations
 
 import asyncio
@@ -168,7 +168,7 @@ async def measure(client, spec, data, output):
         print('CELL COMPLETE',cell['id'],'prefill',row['prefill_tokens_per_s'],
               'decode',row['decode_tokens_per_s'],flush=True)
     write_new(output/'result.json',dict(complete=True,rows=all_results,
-        timing='Prefill: new query tokens / concurrent wave wall (includes first-token and HTTP overhead). '
-        'Decode: subsequent output tokens / union of first-to-last visible-output intervals; '
-        'excludes initial prefill-only time, not overlapping prefill of lagging requests or HTTP overhead. '
-        'Concurrency is not a physical batch guarantee. KV grows during generation.'))
+        timing='Prefill divides new query tokens by wave duration, including HTTP and first-token production. '
+        'Decode divides subsequent tokens by the union of first-to-last output intervals. '
+        'These intervals can include HTTP delays and prefill for other requests. '
+        'The server can split concurrent requests across batches. The KV cache grows during generation.'))

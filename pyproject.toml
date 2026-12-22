@@ -26,7 +26,8 @@ exclude = [".venv"]
 
 [tool.pytest.ini_options]
 faulthandler_timeout = 120
-markers = ["loopback: requires a local TCP socket for the HTTP fixture"]
+pythonpath = [".", "python", "kernels", "scripts"]
+testpaths = ["python/tests", "kernels/tests"]
 
 [tool.basedpyright]
 reportAny = false

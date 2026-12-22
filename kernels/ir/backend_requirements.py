@@ -1,13 +1,9 @@
-"""Export concrete backend assumptions from one specialized verifier IR.
+"""Derive deployment probes from a specialized, type-checked kernel.
 
-This module is deliberately not imported by any proof pass.  It turns the
-already validated and typed IR into deployment-time test requirements; a bug
-here can weaken empirical qualification, but cannot make a kernel proof pass.
-
-The exported properties are relational/locality properties used by the batch-
-invariance analyses, not full numerical-correctness specifications.  Device
-probes are falsifiers for these assumptions and do not prove the Triton
-compiler correct for every input.
+The probes test the equality and locality assumptions used in kernel proofs.
+A counterexample can refute an assumption. Passing probes cannot establish
+compiler correctness for every input. Proof passes run independently of this
+module, so an omitted probe affects only the empirical checks.
 """
 
 from __future__ import annotations
@@ -676,7 +672,7 @@ def build_backend_requirement_manifest(
     constants: dict[str, int | float | bool],
     physical_float_dtypes: Sequence[str],
 ) -> dict:
-    """Build a canonical, fail-closed requirement manifest for one case."""
+    """Collect the backend requirements for one kernel specialization."""
 
     if not physical_float_dtypes:
         raise ValueError("backend requirements need a nonempty physical float domain")

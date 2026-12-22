@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Compare every retained Vosti strict-suite row with Transformers.
+"""Compare a completed Vosti determinism suite with Transformers.
 
-The strict determinism suite already records complete float32 vocabulary rows
-for batch/singleton, chunking, decode/prefill, and cold/warm-prefix relations.
-This checker reconstructs each row's exact token context from ``inputs.json``
-and the arm outputs, evaluates the same context with Transformers, and emits a
-source- and artifact-bound empirical report.  It does not reclassify a failed
-or incomplete strict suite as valid evidence.
+Reconstruct each prediction context from inputs.json and the saved outputs.
+Check the original comparisons and run Transformers once per distinct context
+to compare full vocabulary rows. Incomplete or failed suites are ineligible.
 """
 
 from __future__ import annotations
@@ -140,7 +137,7 @@ def _validated_suite(summary_path: Path) -> tuple[dict, dict, Path]:
 
 
 def _reference_model_path(requested: Path | None, inputs: dict) -> Path:
-    """Resolve the checkpoint recorded by this suite, not a family default."""
+    """Use the recorded checkpoint path and check any explicit path against it."""
 
     recorded = inputs.get("model_path")
     if not isinstance(recorded, str) or not recorded:
@@ -387,12 +384,14 @@ def _collect_contexts(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("summary", type=Path)
-    parser.add_argument("--model", type=Path)
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--min-reference-margin", type=_threshold, default=0.1)
-    parser.add_argument("--max-logit-abs-error", type=_threshold, default=1.0)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("summary", type=Path, help="Path to summary.json from a passing strict Vosti suite")
+    parser.add_argument("--model", type=Path, help="Check this path against the recorded checkpoint")
+    parser.add_argument("--output", type=Path, required=True, help="New JSON report path outside the checkout")
+    parser.add_argument("--min-reference-margin", type=_threshold, default=0.1,
+                        help="Minimum gap between the two highest Transformers logits at each step (default %(default)s)")
+    parser.add_argument("--max-logit-abs-error", type=_threshold, default=1.0,
+                        help="Largest allowed absolute difference across all compared logits (default %(default)s)")
     args = parser.parse_args()
     output_path = args.output.expanduser().resolve()
     if output_path.exists():

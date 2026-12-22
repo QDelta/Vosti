@@ -1,18 +1,7 @@
-"""Text-only Gemma 3 primitive runtime qualification.
+"""Bind Gemma 3 text primitives to a qualified deployment.
 
-This module is deliberately not exported from :mod:`vosti_kernels`. Its raw
-runtime is not Engine-admissible; only the sealed qualified wrapper is
-consumed by the Rust runtime capability:
-
-* exact model profiles, each with its own closed static launch inventory;
-* source and git identity attestation for every kernel it can call; and
-* a fixed primitive surface consumed by the checked Rust composition.
-
-The kernel certificates establish their stated decomposition properties, not
-end-to-end numerical correctness.  Exact Python/Torch/CUDA primitive effects
-remain conditional on backend qualification. End-to-end differential checks
-use the common external model-reference harness. Memory-efficient sliding-
-window KV eviction remains explicitly deferred.
+Rust composes the forward pass. The runtime fixes the kernel choices for
+each layer and retains the full KV prefix even for sliding-window layers.
 """
 
 from __future__ import annotations

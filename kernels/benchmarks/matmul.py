@@ -1,7 +1,7 @@
-"""Offline fixed-(N,K) projection screen with decode-first comparison data.
+"""Compare projection tiles at fixed N and K, starting with decode sizes.
 
-No deployed selector is changed. New tiles are unadmitted candidates until
-the regular proof, backend qualification, and serving regression gates pass.
+The benchmark leaves the deployed selector unchanged. A new tile needs
+a kernel proof and backend qualification before serving.
 """
 from __future__ import annotations
 

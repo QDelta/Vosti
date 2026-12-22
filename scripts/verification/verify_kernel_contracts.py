@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-"""Qualify exact static cases once and generate shared kernel interfaces.
-
-Family filters check that family's complete inventory against the installed
-interfaces. Regeneration requires the complete inventory: a family cannot own
-or overwrite a shared interface. Attention, read-only row operators and mutation
-effects have separate checked consumers of these generated raw interfaces.
+"""Verify each distinct kernel configuration and generate shared interfaces.
+A family filter checks its cases against the installed interfaces. Regeneration
+requires all families.
 """
 
 import argparse
@@ -61,18 +58,20 @@ def verify(*, families=None, write=False):
         for name, qualified_cases in rows.items():
             rectangular.check_or_write(name, *rectangular.render_qualified_cases(qualified_cases), write=write)
     row_count = sum(len(items) for items in rows.values())
-    print(f"[PASS] {len(cases)} exact kernel cases; {len(attention)} attention and "
-          f"{row_count} rectangular and {len(mutations)} mutation implementations. "
-          "Generated adapters additionally require Verus.", flush=True)
+    print(f"[PASS] {len(cases)} kernel cases ({len(attention)} attention, "
+          f"{row_count} rectangular, {len(mutations)} KV writes). "
+          "Verus checks the adapters separately in make verify-engine.", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--family", action="append")
-    parser.add_argument("--write-generated", action="store_true")
+    parser.add_argument("--family", action="append",
+                        help="Check this family's cases. Repeat to select several families.")
+    parser.add_argument("--write-generated", action="store_true",
+                        help="Update the shared interfaces and manifests for all families.")
     args = parser.parse_args()
     if args.write_generated and args.family is not None:
-        parser.error("use scripts/verification/verify_kernel_contracts.py --write-generated for the shared inventory")
+        parser.error("--write-generated requires all families. Omit --family to regenerate the shared interfaces.")
     verify(families=args.family, write=args.write_generated)
 
 

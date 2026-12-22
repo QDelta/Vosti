@@ -1,11 +1,8 @@
-"""Explicit capability protocol for architecture-neutral primitives.
+"""Define the runtime that Rust passes to shared primitives.
 
-Rust retains one qualified family runtime inside ``ModelRuntime`` and passes
-that exact object to every shared primitive which needs kernel configuration.
-There is deliberately no process-global binding or implicit family lookup.
-Passing ``None`` cannot select a deployed kernel. Some primitives retain
-CPU-only test fixtures; attention instead requires a verified binding and
-rejects missing bindings without selecting a reference implementation.
+Each `ModelRuntime` holds one qualified family runtime. Without it, a
+primitive can only use an available CPU test implementation. Attention
+always requires a verified binding.
 """
 
 from __future__ import annotations

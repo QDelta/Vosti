@@ -1,9 +1,6 @@
-// Architecture-neutral serving configuration for executable Engine examples.
-//
-// A model-family example should only choose family defaults and provide a
-// qualified weight/runtime tuple. Environment parsing, fresh-request
-// construction, cache sizing, scheduler setup, and graph-overlay setup use
-// this shared protocol.
+// Shared setup for inference examples. Each family supplies its defaults,
+// weights and qualified runtime. This module reads the environment,
+// creates requests and configures the cache, scheduler and CUDA graphs.
 
 use vosti_verus::model_config::ModelConfig;
 use pyo3::types::PyAnyMethods;

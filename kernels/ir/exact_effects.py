@@ -1,14 +1,13 @@
-"""Fail-closed exact-copy and framing analysis over the shared typed IR.
+"""Prove exact copies and identify cells that a kernel leaves unchanged.
 
-This is not a relational certificate and does not infer functional effects
-from batch invariance. Each write is modeled at its reaching definition and
-lane coordinate. Copy obligations require coverage and agreement of *every*
-possible writer; framing requires absence of any writer. Floating arithmetic,
-loop-carried values, mutable-input reads and unsupported IR fail closed.
+Track each write by its reaching definition and lane. A copy needs at
+least one writer, and every possible writer must agree. An unchanged cell
+must have no writer. Reject floating-point arithmetic, loop-carried values,
+reads of mutable inputs and other unsupported operations. The annotation
+must state any required physical dtype equality because FloatType omits it.
 
-Obligation construction is solver-free and reproducible. Successful reports
-carry a source-bound artifact; reports themselves remain mutable diagnostics.
-Physical dtype equality is an annotation premise, never inferred from FloatType.
+Build obligations before invoking the solver. Successful reports include
+an artifact bound to the source. The report itself is mutable diagnostic data.
 """
 from dataclasses import dataclass, field, fields, is_dataclass
 from typing import TYPE_CHECKING

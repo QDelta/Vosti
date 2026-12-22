@@ -1,17 +1,12 @@
-"""Fail-closed lowering of proved kernel contracts to raw Verus specs.
+"""Render proved kernel contracts as raw Verus specifications.
 
-This backend is deliberately operation- and framework-neutral.  It consumes
-validated unified artifacts, preserving any analyzer conditions as explicit
-uninterpreted premises, and renders the theorem's raw domain, postcondition, and
-program-instance mapping. Temporal goals delegate to the typed before/after
-lowerer, sharing the execution layout and output functions below.
-Framework-specific semantic functions and checked
-representation adapters belong to the consumer.
+Emit the theorem's domain, postcondition and program mapping. Preserve
+analyzer conditions as explicit uninterpreted premises. The exact-effect
+lowerer shares the same execution layout and output functions. Consumers
+supply the engine semantics and prove the representation adapters.
 
-Tensor shapes are explicit predicates in the output.  The source ContractIR
-uses shaped tensor types, whereas a Verus ``Seq<Seq<...>>`` permits ragged
-values; omitting these predicates would silently strengthen the imported
-kernel theorem.
+Include shape predicates because a Verus `Seq<Seq<...>>` can be ragged.
+Omitting them would extend the theorem beyond the typed kernel's domain.
 """
 
 from __future__ import annotations

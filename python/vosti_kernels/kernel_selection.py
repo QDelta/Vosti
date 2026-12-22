@@ -1,4 +1,4 @@
-"""Offline composition of model call sites with kernel-owned config selectors."""
+"""Select kernel configurations for model call sites before serving."""
 
 from __future__ import annotations
 

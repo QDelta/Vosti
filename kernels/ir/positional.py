@@ -1,42 +1,23 @@
-"""Per-position forward analysis.
+"""Track facts about individual tensor elements through one loop iteration.
 
-Symbolically evaluates a loop body to find positions with known values and
-prove accumulator identity. Guarded backward analysis in `ir/regions.py` uses
-these facts to narrow dependency regions. `check_iteration_neutral` certifies
-a no-op on `acc` when its final TensorFacts have `unchanged_from == acc`.
+The backward analysis in `regions.py` uses these facts to narrow the regions
+that can affect an output. The identity check uses `unchanged_from` to tell
+whether every element of an accumulator keeps its previous value.
 
-For each loop-body variable, the analysis tracks:
+Each predicate gives a sufficient condition on element coordinates. A rank-r
+tensor uses `_i0` through `_i{r-1}`, starting at the outermost axis. Scalars use
+no indices. Reshapes and broadcasts reindex the predicates.
 
-  * numeric tensors:
-      - `zero_where`:    lower bound on positions where the value is 0.
-      - `neg_inf_where`: lower bound on positions where the value is -inf.
-      - `one_where`:     lower bound on positions where the value is 1.
-      - `unchanged_from = v`: equality at every position to v's pre-iteration value.
-  * boolean tensors:
-      - `true_where`:  the exact value predicate if known, else FALSE.
-      - `false_where`: dually.
-
-Lower-bound semantics: `zero_where(T) = P` means "T[i] is numerically zero
-for every i satisfying P; elsewhere unknown". It does not distinguish +0
-from -0. A consumer may erase a dependency only when its own bitwise rule
-allows it: finite(x) does not erase the sign dependency of x * 0, and adding
-zero is not bitwise state identity. The dot rule separately relies on its
-declared zero-initialized accumulation semantics.
-
-For boolean tensors fully expressible from the IR (Var reads, BinOps,
-broadcasts, etc.), structural interpretation computes `true_where` exactly.
-
-Each tensor has a rank `r`; its predicates live in a scope with `r` free
-index variables named `_i{0..r-1}` (outermost = `_i0`). Ops that reshape
-the tensor (BroadcastTo, Unsqueeze, Squeeze, Transpose) reindex the
-predicates accordingly. A rank-0 scalar has no free indices.
+Numeric zero includes both signs. A proof that a finite value times zero
+is numerically zero still leaves its sign undetermined. Adding zero also
+need not preserve every bit. The dot product rule relies separately on
+zero-initialized accumulation.
 """
 
 from dataclasses import dataclass, field
 from . import *
-# Coordinate transport is ordinary simultaneous IR substitution. Reuse its
-# complete, fail-closed visitor; a partial visitor can leave stale coordinates
-# inside nested expressions such as Where, Min, or Max.
+# Substitute every coordinate at once, including those nested under
+# Where, Min and Max. A partial traversal can leave stale indices.
 from .subst import subst_expr as subst_free_indices
 from .reaching_definitions import assigned_variables
 
@@ -48,12 +29,10 @@ from .reaching_definitions import assigned_variables
 
 @dataclass(frozen=True)
 class NeutralityAssumptions:
-    """Explicit, named preconditions the analyzer may rely on.
+    """Conditions required by individual rules in the forward analysis.
 
-    These properties cannot be derived from the IR alone. Used rules are
-    recorded in `PositionalAnalyzer.used_assumptions`. Each assumption must
-    hold at every point where its rule is applied, not necessarily throughout
-    the kernel.
+    The analyzer records each use in `PositionalAnalyzer.used_assumptions`.
+    A condition must hold wherever the rule applies.
     """
 
     finite_vars: frozenset[str] = frozenset()

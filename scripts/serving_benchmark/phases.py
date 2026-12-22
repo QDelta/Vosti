@@ -1,8 +1,8 @@
-"""Token-counted prefill, decode and cached-extension HTTP measurements.
+"""Measure prefill, decode and cached extensions over HTTP.
 
-Prepare manifests once and replay unchanged across engines. Donor calls and
-disjoint warmup are outside measured waves. This measures serving latency, not
-isolated GPU kernels; concurrency does not guarantee a physical batch size.
+Replay the same token counts across engines. Exclude warmup and prefix
+donors from measured waves. A server can split concurrent requests across
+physical batches.
 """
 from __future__ import annotations
 
@@ -183,10 +183,10 @@ async def run(args, data: dict) -> dict:
                 complete=bool(measured and measured["complete"]),
                 client_source_sha256={name: digest((Path(__file__).parent / name).read_text())
                     for name in ("phases.py", "multi_turn.py", "run.py", "protocol.py")},
-                note="Client TTFT includes serving overhead; decode TPOT excludes initial TTFT. "
-                     "SSE events need not be individual tokens. Cached context is nominal: "
-                     "full-page caching and last-logit recomputation can reduce observed reuse. "
-                     "Compare realized uncached prompt counts before claiming matched cache geometry.")
+                note="TTFT includes serving overhead. TPOT covers the rest of the stream. "
+                     "An event can carry several tokens. Page boundaries and recomputing the "
+                     "last logit can reduce prefix reuse. Compare actual uncached prompt counts "
+                     "before treating two runs as matched.")
 
 
 def main():
@@ -229,7 +229,7 @@ def main():
             parser.error("tokenizer artifacts differ from workload")
         validate(data, tokenizer, args.context_limit)
         if args.validate_only:
-            print("Valid workload and tokenizer; no HTTP requests sent.")
+            print("Workload and tokenizer checks passed. No HTTP requests were sent.")
             return
         args.base_url = args.base_url.rstrip("/")
         result = asyncio.run(run(args, data))

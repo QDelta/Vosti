@@ -1,4 +1,4 @@
-"""Text-only Gemma3 physical weight and KV-cache contracts."""
+"""Validate the shapes, types and layout of Gemma 3 weights."""
 
 from __future__ import annotations
 

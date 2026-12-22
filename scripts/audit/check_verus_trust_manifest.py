@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
-"""Cross-check the source trust inventory against Verus's typed VIR.
+"""Compare trusted declarations in the source with the Verus compiler output.
 
-``scripts/audit/tcb.py`` remains the source-span/digest authority, but a
-source scanner should not be the only mechanism deciding which declarations
-are trusted.  This checker consumes ``crate-simple.vir`` emitted by the same
-Verus invocation that proves the crate and compares Verus's typed declaration
-modes with the source inventory.
-
-The VIR text format is itself a tool interface rather than a proof object.  We
-therefore parse only top-level Function/Datatype records and fail closed if
-the expected fields or source correspondence are absent.
+`scripts/audit/tcb.py` records source spans and digests. This check reads the
+corresponding top-level function and datatype records from `crate-simple.vir`
+and compares their modes with the source inventory. Reject missing fields
+and unmatched records. The VIR describes what the compiler saw. Verus reports
+the proof result separately.
 """
 
 from __future__ import annotations

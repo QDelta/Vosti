@@ -49,6 +49,13 @@ def test_unsupported_or_incomplete_report_never_falls_back(proved, field, value)
             verify_prepared_annotations(prepared)
 
 
+def test_failure_identifies_the_specialization_and_obligation(proved):
+    prepared, dataflow = proved
+    failed = replace(dataflow.checks[0], name="alignment", proved=False, details="unknown")
+    with pytest.raises(ValueError, match=r"add_kernel.batch_invariance.*BLOCK_N.*alignment.*unknown"):
+        validate_dataflow_artifact(prepared, replace(dataflow, checks=(failed,)))
+
+
 def test_verifier_calls_one_producer_once(proved):
     prepared, dataflow = proved
     with mock.patch("ir.relational_verifier.prove_prepared_relational_dataflow",

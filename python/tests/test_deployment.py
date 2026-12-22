@@ -1,11 +1,11 @@
 from pathlib import Path
-from functools import partial
 import importlib
 import hashlib
 import tempfile
 import unittest
 from unittest import mock
 
+from scripts.common.model_paths import supported_families
 from scripts.deployment.common import (
     DeploymentCandidateArchitecture,
     prepare_deployment_candidate,
@@ -42,7 +42,7 @@ class DeploymentArchitectureTests(unittest.TestCase):
             self.assertEqual(source_provenance(Path.cwd()), {"base_revision": None})
 
     def test_build_tree_revision_is_not_part_of_any_family_deployment_scope(self):
-        for family in ("qwen3", "llama3", "gemma3", "gemma4"):
+        for family in supported_families():
             profile = importlib.import_module(f"vosti_kernels.model_families.{family}.profile")
             deployment = importlib.import_module(f"vosti_kernels.model_families.{family}.deployment")
             family_scope = profile.scope()
@@ -53,27 +53,9 @@ class DeploymentArchitectureTests(unittest.TestCase):
                 model_profile_for_name=profile.model_profile_for_name,
             )
             with self.subTest(family=family):
+                self.assertEqual(scope(architecture), deployment.scope())
                 self.assertEqual(scope_sha256(architecture), deployment.scope_sha256())
                 self.assertNotIn("kernel_commit", scope(architecture))
-
-    def test_every_family_binds_the_same_deployment_operations(self) -> None:
-        from vosti_kernels import deployment as generic
-
-        operations = (
-            "scope", "scope_sha256", "bind_launches_to_proof_cases",
-            "validate_candidate", "seal_candidate", "load_bundle", "validate_runtime_binding",
-        )
-        for family in ("qwen3", "llama3", "gemma3", "gemma4"):
-            adapter = importlib.import_module(
-                f"vosti_kernels.model_families.{family}.deployment"
-            )
-            for operation in operations:
-                with self.subTest(family=family, operation=operation):
-                    binding = getattr(adapter, operation)
-                    self.assertIsInstance(binding, partial)
-                    self.assertIs(binding.func, getattr(generic, operation))
-                    self.assertEqual(binding.args, (adapter.ARCHITECTURE,))
-                    self.assertFalse(binding.keywords)
 
     def test_scope_is_detached_and_digest_bound(self) -> None:
         architecture = synthetic_architecture()

@@ -1,4 +1,4 @@
-"""Validate the pilot's official grader using reference patches, never model inputs."""
+"""Test the official grader on reference patches kept separate from the agent inputs."""
 import argparse
 import json
 import os

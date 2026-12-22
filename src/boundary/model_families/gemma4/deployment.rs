@@ -1,4 +1,4 @@
-//! Dense text checkpoint loading and checked qualified-runtime assembly.
+//! Load a Gemma 4 checkpoint and check its deployment for text inference.
 
 use crate::model_config::{AttentionKind, DenseGeometry, FloatParameterBits, ModelArchitecture, ModelConfig};
 use crate::boundary::model_families::gemma4::config::{Gemma4Config, gemma4_attention_geometry};

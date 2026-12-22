@@ -1,9 +1,6 @@
-"""Reviewed ownership of shared generated interfaces and family inventories.
+"""List the generator for each shared interface and the cases each family uses.
 
-An interface is owned once, by its kernel generator, not by a model family.
-Family entries only select qualification inventories. This registry is not a
-proof receipt: source freshness and exact implementation coverage are checked
-by the corresponding generator and admission validator.
+The generator and admission checks validate source digests and coverage.
 """
 
 from pathlib import Path

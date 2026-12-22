@@ -1,4 +1,4 @@
-//! Gemma3 text-owned physical weight roles and their semantic projection.
+//! Map physical Gemma 3 weights to their roles in the model proof.
 
 use crate::model_config::{AttentionKind, ModelArchitecture};
 use crate::boundary::model_families::gemma3::config::Gemma3Config;

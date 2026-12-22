@@ -1,7 +1,6 @@
-"""Canonical serialization of typed relational theorem inputs.
+"""Serialize the typed inputs to a relational theorem.
 
-This module defines no proof artifact or proof-success assertion. The unified
-relational analyzer owns the sole qualified artifact, including its evidence.
+The relational analyzer records the outcome and evidence separately.
 """
 
 from __future__ import annotations

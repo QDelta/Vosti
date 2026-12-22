@@ -1,4 +1,4 @@
-// Llama3 inference through the architecture-dispatched Engine.
+// Llama 3 text inference with the Vosti engine.
 
 use vosti_verus::boundary::model_families::llama3::deployment as LLAMA_DEPLOYMENT;
 

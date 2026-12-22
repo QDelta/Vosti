@@ -1,10 +1,9 @@
-"""One abstract contract for alternative, separately qualified static kernels.
+"""Share a Verus interface across separately qualified implementations.
 
-This is interface equality, never execution equality. A serving deployment
-chooses one implementation before execution. Every admitted implementation must
-independently prove exactly the exported Verus theory. Its execution identity
-and proof artifacts remain separate in the manifest; no merged execution ID or
-theorem equating two implementations is produced.
+Each implementation must prove the same exported theory. The manifest
+keeps their execution IDs and evidence separate. A deployment picks one
+implementation. A common interface alone gives no equality across runs
+that use different implementations.
 """
 
 from dataclasses import dataclass

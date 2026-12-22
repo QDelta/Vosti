@@ -1,8 +1,7 @@
-"""Static launch policy for models composed from the shared dense primitives.
+"""Choose a fixed launch plan for the dense decoder and any extra projections.
 
-The policy is architecture-neutral: callers supply decoder geometry, any
-additional model-level matrix multiplications, and the pinned kernel-config
-selectors.  No request or batch dimension is an input.
+Kernel selectors use model dimensions only. The plan stays fixed as request
+lengths and batch sizes change.
 """
 
 from __future__ import annotations

@@ -64,12 +64,12 @@ pub proof fn lemma_free_queue_token_positive_block_not_cached(
 }
 
 impl CacheScheduler {
-    // Extend an already published physical prefix with newly completed pages.
-    // `skip_blocks` is publication progress, independent of initial cache hits.
-    // Only full, exclusively owned, provenance-free pages are stamped; first
-    // writer wins on a hash collision. Exact token/parent-chain checks, not the
-    // hash, justify reuse. The Engine separately proves the published KV values
-    // are materialized and valid before another request can consume them.
+    // Publish newly completed pages after `skip_blocks`, which tracks
+    // publication progress independently of initial cache hits. Each new
+    // page must be full, exclusively owned and free of prior provenance.
+    // On a hash collision the first indexed page keeps its entry. The
+    // matcher checks tokens and physical parents. The engine proves that
+    // the KV values are ready before another request can use them.
     #[verifier::spinoff_prover]
     #[verifier::rlimit(120)]
     pub fn publish_full_prefix_pages(
@@ -139,8 +139,8 @@ impl CacheScheduler {
                     prompt_tokens@.len() as int / (BLOCK_SIZE_SPEC as int),
                 ).contains(bid)
                 ==> final(self).blocks@[bid] == old(self).blocks@[bid],
-            // The STAMPED hashes are returned verbatim, so the
-            // caller's same-step exclusion list is correct by construction.
+            // Return each newly stamped page's hash in logical order,
+            // including pages that did not enter the index.
             registered@.len() as int
                 == prompt_tokens@.len() as int / (BLOCK_SIZE_SPEC as int)
                     - skip_blocks as int,
@@ -891,10 +891,8 @@ impl CacheScheduler {
         registered
     }
 
-    // Publish prompt hashes only after the caller has completed all reuse
-    // decisions for this forward.  This preserves cross-step prefix caching
-    // while making same-forward reuse impossible by lifecycle, rather than
-    // by an exclusion list threaded through the admission loop.
+    // Publish prompt pages after all requests in this batch have chosen
+    // their prefixes. Every match therefore comes from an earlier step.
     #[verifier::spinoff_prover]
     #[verifier::rlimit(300)]
     pub fn publish_admitted_prefixes(
@@ -2226,8 +2224,8 @@ impl CacheScheduler {
             !admitted ==> final(self).request_residency@ == old(self).request_residency@
                           && final(self).blocks@ == old(self).blocks@
                           && final(self).free_blocks == old(self).free_blocks,
-            // Pre-existing blocks keep their TOKENS (reuse bumps refcounts
-            // and allocation only adds fresh blocks).
+            // Reusing pages changes their reference counts but preserves
+            // their tokens. New tokens go only into fresh pages.
             forall|bid: BlockId| #[trigger] old(self).blocks@.contains_key(bid)
                 ==> final(self).blocks@.contains_key(bid)
                     && final(self).blocks@[bid].tokens@ == old(self).blocks@[bid].tokens@,
@@ -2603,7 +2601,7 @@ impl CacheScheduler {
             );
             assert(ids.no_duplicates());
 
-            // ---- Suffix slots sit at the GLOBAL block-table positions. ----
+            // Suffix slots use positions in the complete block table.
             assert forall|i: int| #![trigger self.request_residency@[rid].slot_mapping@[i]]
                 0 <= i < n_i - c_i * bs
                 implies self.request_residency@[rid].slot_mapping@[i] as int
@@ -2714,8 +2712,7 @@ impl CacheScheduler {
             // ---- Residency-domain bookkeeping. ----
             assert(self.request_residency@.dom() == post_alloc.request_residency@.dom());
 
-            // ---- Refcount validity WITH SHARING: matched blocks gained
-            // exactly the one new holder `rid`. ----
+            // Each matched page gains exactly one new holder, `rid`.
             assert(refcount_valid(self)) by {
                 assert forall|bid: BlockId| #[trigger] self.blocks@.contains_key(bid)
                     implies self.blocks@[bid].refcount as int
@@ -3149,16 +3146,14 @@ impl CacheScheduler {
         true
     }
 
-    // Scan for reusable pages. Walk the
-    // prompt's full blocks left to right, chain-hash, look up a registered
-    // candidate, check its exact physical prefix provenance, and token-compare
-    // it. Stop on the first miss. Strictly increasing provenance depths
-    // imply unique physical IDs. Leave at least one prompt position uncached so
-    // a partial prefill still has a query row to sample from. This scan is read-only;
-    // the subsequent allocation bumps refcounts and allocates the suffix.
-    // The parent/depth check plus token comparison makes reuse collision-safe:
-    // the hash is only an index, while accepted pages must be the exact chain
-    // under which their K/V was materialized.
+    // Scan full prompt pages until the first miss. The hash identifies a
+    // candidate. Check its tokens, physical parent and depth to establish
+    // that it belongs to the same prefix. Strictly increasing depths rule
+    // out duplicate page IDs.
+    //
+    // Leave at least one prompt token to compute the sampling logits.
+    // This scan is read-only. Allocation later increments reference counts
+    // and reserves pages for the suffix.
     #[verifier::spinoff_prover]
     #[verifier::rlimit(150)]
     pub fn match_cached_prefix(
@@ -3178,9 +3173,7 @@ impl CacheScheduler {
             forall|j: int| 0 <= j < out@.len()
                 ==> self.blocks@.contains_key(#[trigger] out@[j])
                     && self.blocks@[out@[j]].tokens@.len() == BLOCK_SIZE_SPEC as int,
-            // Matched blocks are registry targets — their stored
-            // hash is nonzero (registry hygiene) and NOT in the caller's
-            // exclusion list (the same-step guard).
+            // A match has a nonzero indexed hash that the caller permits.
             forall|j: int| 0 <= j < out@.len()
                 ==> (#[trigger] self.blocks@[out@[j]].hash_value) != 0
                     && !excluded@.contains(self.blocks@[out@[j]].hash_value),
@@ -3235,10 +3228,8 @@ impl CacheScheduler {
             let start: usize = j * (BLOCK_SIZE as usize);
             let end: usize = start + (BLOCK_SIZE as usize);
             ph = chain_hash_span(ph, prompt_tokens, start, end);
-            // SAME-STEP guard: hashes registered by THIS plan invocation are
-            // excluded — their blocks' KV is not materialized until the
-            // step's forward runs, so reusing them would be wrong.  (Sound
-            // to over-exclude; the ensures are unaffected.)
+            // Honor any hashes excluded by the caller. The planner passes
+            // an empty list because it publishes pages after matching.
             let mut excluded_hit = false;
             let mut ei: usize = 0;
             while ei < excluded.len()

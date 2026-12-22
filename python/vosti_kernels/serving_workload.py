@@ -1,4 +1,4 @@
-"""Tokenizer-owned example and benchmark workload preparation."""
+"""Prepare tokenized requests for examples and benchmarks."""
 
 from __future__ import annotations
 
@@ -12,10 +12,8 @@ from kernels.triton_kernels.constants import PAGE_SIZE
 
 from . import kernels
 
-# Fixed implementation bound, not a tunable limit. The Rust counterpart is in
-# src/exec/request_state.rs. Changing both values is insufficient: EosTokenSet's
-# three-field representation, lifecycle logic, and proofs must be reviewed and
-# updated, then reverified and retested.
+# EosTokenSet has three slots in src/exec/request_state.rs. Raising this
+# limit also requires changing the Rust representation and its proofs.
 MAX_EOS_TOKEN_IDS = 3
 
 
@@ -77,7 +75,7 @@ def decode_serving_tokens(tokenizer, token_ids: list[int]) -> str:
 
 
 def normalize_eos_token_ids(value: object) -> list[int]:
-    """Normalize Hugging Face's scalar-or-list EOS metadata fail-closed."""
+    """Accept one EOS token ID or a nonempty list of distinct nonnegative IDs."""
 
     values = [value] if type(value) is int else value
     if (
@@ -157,7 +155,7 @@ def make_graph_warmup_prompt_ids(
 
 
 def resolve_prompt_ids(entries: list[dict], prompts: list[str], tokenizer):
-    """Use attested workload IDs when present and validate them fail-closed."""
+    """Tokenize every prompt and check any supplied IDs against the result."""
 
     provided = ["prompt_token_ids" in entry for entry in entries]
     if any(provided) and not all(provided):

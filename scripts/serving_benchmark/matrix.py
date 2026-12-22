@@ -1,4 +1,4 @@
-"""Materialize the approved performance plan; this does not launch servers."""
+"""Print or save the serving benchmark plan without launching a server."""
 from __future__ import annotations
 
 import argparse
@@ -47,13 +47,13 @@ def main() -> None:
     payload = dict(schema="vosti.performance-plan.v1", cells=cells, cell_count=len(cells),
         execution_status="planned_not_executed", logit_observers=False,
         sampling=dict(temperature=0, ignore_eos=True),
-        timing="client TTFT, TPOT, inter-token latency, whole-workload throughput",
-        acceptance=["verify token geometry and actual cache hits", "reject GPU contention",
-                    "exclude disjoint warmup; record measured graph capture/compilation"],
-        caveats=["concurrency is not a guarantee of physical batch size",
-                 "TTFT is not pure GPU prefill time",
-                 "eight-session runs do not establish reliable extreme-tail latency",
-                 "open-loop rates must be calibrated once per model and shared across engines"])
+        timing="Client TTFT, TPOT, time between output events and whole-workload throughput.",
+        acceptance=["Check token counts and actual cache hits.", "Reject runs with GPU contention.",
+                    "Exclude warmup and record any graph capture or compilation during measurement."],
+        caveats=["The server can split concurrent requests across physical batches.",
+                 "TTFT includes queueing, transport and first-token production.",
+                 "Eight sessions are too few to estimate extreme tail latency reliably.",
+                 "Calibrate open-loop rates once per model and reuse them across engines."])
     payload["matrix_sha256"] = sha256_json(payload)
     encoded = json.dumps(payload, indent=2, sort_keys=True) + "\n"
     if args.output:

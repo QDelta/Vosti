@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Check logical cross-program write disjointness for all deployed kernel cases.
+"""Check that distinct programs write disjoint cells of each logical tensor.
 
-This pass is deliberately separate from regional, causal, and relational
-acceptance.  It proves a per-logical-tensor property only.  Physical layout,
-cross-parameter no-alias, address arithmetic, and launch correspondence remain
-explicit obligations and are never synthesized from opaque allocation names.
-
-Run through the shared project environment:
+Run this diagnostic separately from relational verification. Physical layout,
+aliasing between parameters, address arithmetic and launch correspondence
+require separate checks.
 
     uv run --locked python scripts/verification/diagnostics/verify_deployed_kernel_races.py
 """

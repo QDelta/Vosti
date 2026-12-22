@@ -1,7 +1,7 @@
-"""Purpose-based subdivision using source-pinned, compiler-resolved identities.
+"""Classify specification lines using compiler-resolved declarations.
 
-This is a declaration dependency closure, not a minimal semantic interface.
-Proof/exec bodies never provide dependency edges. Original LOC buckets stay put.
+Follow references in declarations, excluding proof and executable bodies.
+Preserve the original syntax counts alongside the classification by purpose.
 """
 
 PARTS = ('theorem_surface', 'trusted_assumptions', 'auxiliary')
@@ -11,10 +11,10 @@ TRACE_CLAIMS = (
 
 
 def accounting_claims(claim_surface):
-    """The publication root is engine satisfaction, not every audited claim.
+    """Select the theorem whose contract starts the specification count.
 
-    Initialization and one-step results remain audited supporting results;
-    their contracts do not independently seed the specification LOC closure.
+    The traversal also starts at trusted declarations. Initialization and
+    one-step results remain in the audit ledger without adding separate roots.
     """
     claims = claim_surface['top_level_claims']
     selected = []
@@ -92,9 +92,9 @@ def split_specifications(rust, claims, declarations):
 
     return partitions, {
         'root_claims': [claim['item'] for claim in claims],
-        'resolution': 'Source-pinned Verus VIR function/type identities, mapped to source spans. '
-                      'Spec bodies and declaration contracts/types are traversed; proof/exec bodies '
-                      'are not. This is a declaration closure, not a minimal semantic interface.',
+        'resolution': 'Map Verus function and type identities to source spans. Follow contracts, types '
+                      'and specification bodies, skipping proof and executable bodies. The traversal '
+                      'does not test whether each dependency is necessary for the theorem.',
         'selected_declarations': [dict(declarations[symbol],
                                       source_unit=units.get(mapped.get(symbol)),
                                       reason=reasons[symbol]) for symbol in sorted(selected)],

@@ -1,4 +1,4 @@
-"""Process-lifecycle helpers for fail-closed GPU telemetry."""
+"""Track process identities and lifetimes for GPU monitoring."""
 
 from __future__ import annotations
 

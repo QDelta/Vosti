@@ -1,4 +1,4 @@
-"""Recompute aligned matrix tables from raw waves; reject incomplete coverage."""
+"""Recompute controlled phase measurements from raw waves and check coverage."""
 import argparse
 import csv
 import json

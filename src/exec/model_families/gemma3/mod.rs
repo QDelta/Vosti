@@ -1,4 +1,4 @@
-//! Checked Gemma3 text model-forward composition.
+//! Gemma 3 text inference with the shared four-norm decoder.
 
 pub(crate) mod readiness;
 use crate::model_config::{ModelArchitecture, ModelConfig};
@@ -102,7 +102,7 @@ pub proof fn lemma_architecture_forward_ready_implies_launch_ready(
     reveal(readiness::forward_ready);
 }
 
-/// Prove the fixed Gemma3 policy satisfies the shared layer contract.
+/// The fixed Gemma 3 policy satisfies the shared layer contract.
 pub proof fn lemma_layer_execution_policy(
     runtime: &RT::ModelFamilyRuntime,
     w: &RT::Gemma3LayerWeights,

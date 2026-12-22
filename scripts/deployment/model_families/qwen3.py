@@ -1,4 +1,4 @@
-"""Prepare an unsealed v4 backend-qualification candidate for Qwen3."""
+"""Prepare an unsealed deployment candidate for Qwen3."""
 
 from __future__ import annotations
 

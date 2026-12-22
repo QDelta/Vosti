@@ -1,4 +1,4 @@
-"""Small SGLang worker pilot and request-identity smoke for the report suite."""
+"""Check the SGLang worker and request IDs on a small report workload."""
 from __future__ import annotations
 
 import argparse

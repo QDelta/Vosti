@@ -1,7 +1,5 @@
-// Abstract batch model: a collection of `RequestMachine`s keyed by
-// `RequestId`.  Each machine steps independently; the abstract model's
-// "step" maps over the selected ids. Mirrors the earlier Dafny independent
-// batch model, recast as a value type.
+// The reference batch maps each `RequestId` to an independent
+// `RequestMachine`. A step advances only the selected requests.
 
 use crate::model_config::ModelConfig;
 use crate::proof::reference::request_machine::*;

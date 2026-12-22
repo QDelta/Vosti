@@ -8,8 +8,6 @@ import subprocess
 
 import pytest
 
-from spec_test_support import compiler_closure
-
 ROOT = Path(__file__).resolve().parents[2]
 VERUS = os.environ.get("VERUS") or shutil.which("verus")
 
@@ -27,13 +25,13 @@ def test_continuation_vocabulary_has_no_engine_dependencies():
     assert re.search(r"struct\s+TraceInterface\s*<\s*State\s*,\s*Event\s*>", source)
 
 
-def test_continuation_vocabulary_compiler_dependency_closure():
+def test_continuation_vocabulary_compiler_dependency_closure(compiler_closure):
     closure = compiler_closure("proof::serving::continuation_agreement::vocabulary::request_consistent")
     assert {node["path"] for node in closure.values()} == {
         "src/proof/serving/continuation_agreement/vocabulary.rs", "src/boundary/sampler.rs"}
 
 
-def test_preserved_continuation_agreement_guarantee():
+def test_preserved_continuation_agreement_guarantee(compiler_closure):
     closure = compiler_closure("proof::serving::continuation_agreement::lemma_request_prefix_agreement")
     assert "vosti_verus::proof::serving::continuation_agreement::vocabulary::request_consistent" in closure
     assert "vosti_verus::proof::serving::continuation_agreement::interpretation::engine_trace_interface" in closure

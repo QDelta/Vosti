@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one supported model engine and validate its common serving surface."""
+"""Run an inference example and check its output token records."""
 
 from __future__ import annotations
 
@@ -82,9 +82,9 @@ def validate_smoke_result(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("family", choices=tuple(FAMILIES))
-    parser.add_argument("--max-tokens", type=int, default=2)
+    parser.add_argument("--max-tokens", type=int, default=2, help="Output tokens expected per request (default 2)")
     args = parser.parse_args()
     if args.max_tokens <= 0:
         parser.error("--max-tokens must be positive")

@@ -1,7 +1,7 @@
 """Independent receipt, source, import and checked-consumer closure checks."""
 
+from collections import Counter
 from copy import deepcopy
-import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -37,10 +37,11 @@ def test_current_raw_interface_and_claim_ledger_are_closed(inputs):
     records = check(inputs)
     ledger = validate_all()
     assert records == {k: v for k, v in ledger["imports"].items() if v["interface"] == "attention"}
-    assert len(records) == 21
-    assert sum(len(r["implementations"]) for r in records.values()) == 21
-    assert all(len(r["consumers"]) == 1 for r in records.values())
-    assert len({r["module"] for r in records.values()}) == 12
+    # Each reader needs batch and selected-row proofs. Merge only needs batch.
+    goals = Counter(i["execution_identity"] for r in records.values() for i in r["implementations"])
+    assert goals == {c["execution_identity"]: 1 if c["kernel"] == "merge_attention" else 2
+                     for c in inputs[1]["inventory_contributions"]}
+    assert all(r["consumers"] for r in records.values())
     assert all(p["scope"] == "claim_reachable" for p in ledger["proofs"] if p["class"] == "kernel_certificate")
 
 

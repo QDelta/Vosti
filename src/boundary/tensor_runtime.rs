@@ -1,32 +1,19 @@
-// Trusted tensor runtime: the bridge between the Verus proof world and the
-// Python kernel implementations called via PyO3. Mirrors the earlier Dafny
-// tensor runtime, recast for Verus:
+// Rust calls Python tensor operations through PyO3. A `Tensor` wraps a
+// Python handle and carries an opaque `TensorId`. Its tracked `TensorPerm`
+// connects that ID to the tensor's mathematical value. A mutating call
+// takes a mutable permission and updates its representation in the
+// postcondition. Permissions for other tensors stay unchanged.
 //
-//   * `Tensor` is an `external_body` exec wrapper around a Python handle.
-//     It carries an opaque `TensorId` (analogous to `vstd::cell::CellId`).
+// The proof relies on three parts of this interface.
 //
-//   * `TensorPerm` is a `tracked` struct: the proof-only "identity token"
-//     that pins a specific physical Python tensor to a ghost repr value.
-//     Mutation flows through `&mut TensorPerm` — when a kernel mutates the
-//     underlying Python tensor, it consumes a mutable permission and the
-//     postcondition advances `perm.repr_2d()` to the new value.  Other
-//     permissions (for other tensors) are mechanically untouched: this is
-//     how we get framing for free, replacing Dafny's `modifies` clauses.
-//
-// Soundness obligations (see `docs/architecture.md` "Soundness obligations"):
-//   1. `TensorPerm` is unforgeable: no public constructor, no `Clone`.
-//   2. Allocator postconditions state every alias separation used by callers;
-//      physical-object-to-id correspondence remains an external obligation.
-//   3. `tensor_repr_*` predicates openly bind tensor/permission identity and
-//      the permission's uninterpreted representation accessor.
-//   4. Every `external_body` Python kernel must faithfully implement its
-//      `ensures` postcondition.  This is the trust boundary.
-//   5. Launched-config determinism (see docs/deployment.md):
-//      engine contracts expose only relational operations over visible tensor
-//      inputs; launch blocks are not proof inputs.  Offline qualification
-//      checks every launch selected by the sealed deployment plan against the
-//      pinned selector.  This matters because another launch configuration can
-//      reorder non-associative floating-point reductions on real hardware.
+// 1. Callers cannot construct or clone permissions. The `tensor_repr_*`
+//    predicates tie each tensor to its permission and representation.
+// 2. Allocator contracts state the separation facts used by callers.
+//    The runtime must map physical tensors to IDs consistently and
+//    implement every external postcondition.
+// 3. The sealed plan fixes the launch for each operation. Different
+//    tiles can reorder floating-point reductions, so deployment checks
+//    the selected configurations separately. See `docs/deployment.md`.
 
 #![cfg(any(verus_only, not(verus_only)))] // allow under both verification and build
 
@@ -198,16 +185,9 @@ pub tracked struct TensorPerm {
     _no_copy: NoCopy,
 }
 
-// View into the tracked perm.  We expose three flavors of repr corresponding
-// to the three Dafny predicates `TensorRepr1D`, `TensorRepr2D`,
-// `IntTensorRepr1D`, plus the cache and block-table reprs.  At any point a
-// perm has exactly one repr "kind" (set by the allocator that minted it);
-// asking for the wrong kind returns an unconstrained value (uninterp), so
-// callers must keep track of which kind a perm is.
-//
-// We intentionally do NOT use a single `repr: SomeEnum` field, because each
-// kernel's ensures only refers to the kind it cares about, and Verus's
-// equality reasoning is cleaner over individual uninterpreted spec fns.
+// An allocator establishes which representation describes a tensor.
+// Callers must use that accessor. Other accessors are uninterpreted,
+// so their values are unconstrained.
 impl TensorPerm {
     pub uninterp spec fn id(&self) -> TensorId;
 
@@ -447,8 +427,8 @@ pub open spec fn add_kernel_cell_repr(
     PW::add_row_output(left_row, right_row)[col]
 }
 
-// Newly supported neutral pointwise operators. The kernel verifier proves
-// their row relations; arithmetic and launch configuration stay opaque here.
+// The verifier proves row relations for these pointwise operations.
+// The arithmetic and launch configuration remain opaque here.
 #[verifier::opaque]
 pub open spec fn scale_kernel_cell_repr(
     row: Tensor1D, scalar: Tensor1D, col: int,
@@ -1438,11 +1418,6 @@ pub broadcast proof fn lemma_paged_attention_repr_shape(
         cu_q_repr, cu_k_repr, bt_repr, AttentionKind::Full, parameters, 0);
 }
 
-// The selected-row analyzer reports finite masked V lanes as an undischarged
-// IEEE side condition.  This explicit deployment premise prevents the
-// generated import from silently turning that conditional result into an
-// unconditional theorem.  It is global because Scalar intentionally erases
-// concrete floating-point values from the framework model.
 // @kernel-bridge-begin boundary::tensor_runtime::paged_attention_numeric_domain
 // Deployment premise imported from the selected-row certificate: every
 // `v_block` lane consumed by a reachable deployed paged-attention dot is
@@ -1452,11 +1427,10 @@ pub broadcast proof fn lemma_paged_attention_repr_shape(
 pub uninterp spec fn paged_attention_numeric_domain() -> bool;
 // @kernel-bridge-end boundary::tensor_runtime::paged_attention_numeric_domain
 
-// Thin aliases to the launch conditions generated from fattn_paged.py's proved
-// ContractIR. The logical block-table rows are ragged; Python's trusted
-// materializer pads them with valid page zero. Physical head geometry and that
-// representation mapping remain runtime/source-scope obligations because the
-// ghost tensor types intentionally abstract physical head axes.
+// The generated metadata predicates cover both full and sliding-window
+// attention. Logical page-table rows can have different lengths. Python
+// pads them with valid page zero. The runtime must preserve this mapping
+// and the physical head geometry that the ghost tensor types omit.
 // @kernel-bridge-begin boundary::tensor_runtime::paged_attention_metadata_ready
 pub open spec fn paged_attention_metadata_header_ready(
     query_rows: nat,
@@ -3681,16 +3655,13 @@ pub fn init_model_kv_caches(
 // ===========================================================================
 // store_kv_cache — first mutating kernel.
 //
-// Logical scatter model: each row of (k, v) is written into
-// the cache at `slot_mapping[row]`, and every other slot is unchanged.  The
-// total model chooses last-write-wins for repeated slots, but every deployed
-// call requires an injective mapping, so repeated-slot behavior is outside the
-// trusted engine domain.
+// Write each (key, value) row to `slot_mapping[row]` and leave every
+// other slot unchanged. The model keeps the last write to a repeated
+// slot. Deployed calls require distinct slots.
 //
-// The pure functional model `store_kv_cache_repr` is `closed spec fn` —
-// callers must `reveal(store_kv_cache_repr)` in focused proof blocks; the
-// derived lemmas in `batch_invariance` (e.g.
-// `store_kv_cache_repr_preserves_unwritten_slots`) hide the body.
+// The definition is closed. This module proves
+// `store_kv_cache_repr_preserves_unwritten_slots` so that callers can
+// use the result without unfolding the scatter operation.
 // ===========================================================================
 
 // Storing zero rows is the identity (base case of the fold below).
@@ -3979,13 +3950,10 @@ pub proof fn store_agrees_at_own_block(
     store_kv_cache_repr_append_misses_slot(kr_a, vr_a, kr_b, vr_b, old_k, old_v, slot_a, slot_b, s);
 }
 
-// Base congruence at a slot: the store's value at slot `s` depends on the base
-// caches only through their value at `s` (and the writes).  So two stores with
-// the same writes over bases that agree at `s` agree at `s`.  This lets writes
-// on EITHER side of a request be discounted (interleaved / request-major slot
-// mappings), generalizing `append_misses_slot`.  Proved by induction peeling the
-// last write: if it targets `s` both stores write the same value; otherwise it
-// hits a different (page, offset) and leaves `s` untouched.
+// Identical writes to two caches that agree at slot `s` leave them
+// equal there. Induct on the last write. If it targets `s`, both stores
+// write the same value. Otherwise use the induction hypothesis. This
+// lets the proof ignore unrelated writes on either side of a request.
 pub proof fn store_kv_cache_repr_base_congruence_at_slot(
     kr: Tensor2D, vr: Tensor2D,
     b1k: KVCacheLayerRepr, b1v: KVCacheLayerRepr,
@@ -4326,13 +4294,10 @@ pub proof fn store_agrees_at_block_pos(
         old_k, old_v, slot_before, slot_own, slot_after, s);
 }
 
-// Quantified over all read positions: if the other requests' writes
-// (`before`/`after`) land in blocks disjoint from EVERY block of `bt_row`, then
-// the full store agrees with the own-only store at `block_table_slot(bt_row, pos)`
-// for every `pos < k_len`.  This is exactly the `forall pos` per-position cache
-// agreement `decoder_core_request_isolation` consumes; its only remaining input
-// is the engine fact that other requests use disjoint blocks (per-request block
-// uniqueness from `cs_valid`).
+// If all other requests write to disjoint pages, the batch store and
+// this request's own store agree at `block_table_slot(bt_row, pos)` for
+// every `pos < k_len`. This supplies the cache agreement premise of
+// `decoder_core_request_isolation`.
 pub proof fn store_agrees_at_all_block_pos(
     kr_before: Tensor2D, vr_before: Tensor2D,
     kr_own: Tensor2D, vr_own: Tensor2D,

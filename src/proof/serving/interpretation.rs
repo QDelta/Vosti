@@ -1,8 +1,8 @@
-//! Record the actual engine API effects for the explicit execution spec.
+//! Interpret engine API calls as events in the public specification.
 //!
-//! Initialization/admission come from checked contracts. Compute
-//! records use the batched forward representation actually passed to sampling,
-//! not the cold reference forward. Reference equality is proved separately.
+//! Initialization and admission use the checked API contracts. Compute
+//! events record the batched logits passed to the sampler. A separate
+//! proof establishes agreement with an independent reference run.
 
 use crate::exec::engine::{self, Engine, StepReprs};
 use super::transitions;

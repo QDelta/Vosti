@@ -1,22 +1,9 @@
-"""
-Coarse source gate for the "Verifiable Triton" subset.
+"""Check Triton source for unsupported operations before translation.
 
-Rejects:
-  - Raw vector-pointer loads/stores (scalar index-array loads are allowed)
-  - tl.atomic_* operations
-  - tl.inline_asm / tl.extra
-  - Unsupported operations (tl.libdevice.*, etc.)
-
-The translator performs the authoritative statement, shape, and control-flow
-checks after this gate. Memory-call forms are checked in both layers because
-silently erased pointer options would invalidate the translated memory model.
-
-Usage:
-    from ir.validate_subset import validate_triton_subset
-    errors = validate_triton_subset(source, "matmul_kernel")
-    if errors:
-        for e in errors:
-            print(e)
+Reject raw vector-pointer accesses, atomics, inline assembly and unsupported
+library calls. Scalar index loads are allowed. The translator checks shapes
+and control flow and rechecks memory calls so that pointer options cannot be
+silently dropped. See `example.py` for a complete call.
 """
 
 from __future__ import annotations

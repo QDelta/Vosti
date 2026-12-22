@@ -1,1 +1,1 @@
-"""Live task-quality/performance experiments, separate from synthetic replay."""
+"""Measure agent task outcomes, request timings and tool use on SWE-bench Lite."""

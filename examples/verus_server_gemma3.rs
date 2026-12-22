@@ -1,4 +1,4 @@
-// Text-only Gemma 3 OpenAI-compatible serving through the dispatched Engine.
+// OpenAI-compatible server for Gemma 3 text inference.
 
 use vosti_verus::boundary::model_families::gemma3::deployment as GEMMA_DEPLOYMENT;
 

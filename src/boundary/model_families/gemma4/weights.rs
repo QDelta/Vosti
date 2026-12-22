@@ -1,7 +1,7 @@
-//! Exact dense Gemma-4 weight roles and their shared decoder projection.
+//! Map physical Gemma 4 weights to their roles in the model proof.
 //!
-//! Binding weights is not engine admission: no runtime/kernel capability is
-//! produced here. The checked forward and deployment gate must consume both.
+//! The engine also needs a matching runtime and qualified kernels to run
+//! the forward pass.
 
 use crate::model_config::{AttentionKind, ModelArchitecture};
 use crate::boundary::model_families::gemma4::config::Gemma4Config;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the four deterministic relations for one model/execution configuration."""
+"""Test four determinism relations for one checkpoint and execution mode."""
 
 from __future__ import annotations
 

@@ -1,1 +1,1 @@
-"""Gemma3 text checkpoint, deployment, physical, profile, and runtime bindings."""
+"""Gemma 3 text inference, from checkpoint loading to kernel launches."""

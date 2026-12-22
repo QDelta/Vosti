@@ -1,10 +1,7 @@
-// Concrete top-level inference engine, derived from the earlier Dafny engine.
-//
-// Executable port: `step()` follows the Dafny engine shape
-// Plan -> ModelForward -> SampleAll -> Commit.  The step body and request-side
-// initialization are verified. Runtime tensors enter through explicit tracked
-// permission bundles minted by their constructors; numerical kernel behavior
-// remains behind the `tensor_runtime` external-body contracts.
+// Each engine step plans a batch, runs the model, samples candidates and
+// commits the selected results. The proof tracks permissions for
+// runtime tensors across these operations. The contracts in `tensor_runtime`
+// describe the external kernel calls.
 
 use crate::model_config::ModelConfig;
 use crate::exec::cache_scheduler::*;
@@ -1824,15 +1821,13 @@ proof fn lemma_write_page_separation_at(reprs: StepReprs, k: int, m: int, q: int
     assert(reprs.slots[p] / (crate::types::BLOCK_SIZE_SPEC as int) != reprs.bt[k][l] as int);
 }
 
-// Verified core of `step`: batched forward + per-request
-// sampling.  The returned sample map is BOUND to the verified pipeline: for
-// each true-mask scheduled index `i` whose rid is live, the sample is exactly
-// `sample_from_repr(select_sample_logits_repr(model_forward_logits_repr(…),
-// cu_q, i), live[rid].sampler_state)`. The batched sampling call still
-// computes a candidate for every row; false-mask candidates are omitted from
-// the returned map. The verified scheduler supplies the plan-shape facts
-// below; `Engine::step` composes this function with verified `plan` and
-// `commit`.
+// `step_core` runs the batched forward pass and computes one candidate
+// per request row. The returned map includes only rows whose sample mask
+// is true. Each entry uses the logits selected by the cumulative query
+// lengths and the corresponding live request's sampler state.
+//
+// `Engine::step` gets the shape guarantees from `plan` and passes the
+// filtered samples to `commit`.
 #[verifier::spinoff_prover]
 #[verifier::rlimit(200)]
 pub fn step_core(
@@ -3660,9 +3655,8 @@ impl Engine {
                     }
                 }
             }
-            // Cross-request page disjointness: a row's write pages are
-            // exclusively owned at the pre-commit state, so no OTHER
-            // request's covered prefix can reach them.
+            // Before commit, each row owns its write pages exclusively.
+            // No other request can read them through its prefix.
             assert forall|k: int| 0 <= k < reprs.scheduled.len()
                 implies #[trigger] reprs_rows_disjoint_at(*self, reprs, k)
             by {

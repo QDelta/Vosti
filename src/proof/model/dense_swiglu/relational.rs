@@ -497,15 +497,15 @@ pub proof fn decoder_core_cache_independence(
 }
 
 
-// Per-layer refinement unit: the batched decoder layer's output sliced to
-// request `i` equals a SINGLE-REQUEST decoder-layer run on request `i`'s own
-// inputs (its rows, positions, residual, its slot mapping `slot_i`, rebased
-// cu_seqlens, and block-table row `bt[i]`) — i.e., exactly what a per-request
-// machine computes.  `alt_*` is the single run's KV cache; the hypotheses are
-// that it equals request `i`'s own store and agrees with the batched cache at
-// `bt[i]`'s read positions (block-disjointness, dischargeable via
-// `store_agrees_at_own_block`).  This is the statement the model-level
-// refinement induction iterates over the layer chain.
+// The output slice for request `i` equals the result of running one
+// decoder layer on that request alone. The singleton uses its own rows,
+// positions, residual, slots and block-table row, with cumulative lengths
+// rebased to zero.
+//
+// The singleton cache `alt_*` must contain the request's own writes and
+// agree with the batch wherever that request reads. Page separation
+// establishes this via `store_agrees_at_own_block`. The model proof
+// applies this lemma once per layer.
 pub proof fn decoder_core_request_isolation(
     config: DenseSwiGluForwardConfigRepr,
     wr: LayerWeightsRepr,

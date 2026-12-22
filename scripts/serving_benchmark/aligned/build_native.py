@@ -1,4 +1,4 @@
-"""Build only an external benchmark driver against a clean frozen Engine."""
+"""Build the external benchmark driver against a clean Vosti checkout."""
 import argparse
 import json
 import os

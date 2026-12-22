@@ -55,8 +55,8 @@ pub fn prepare_value_cache_rows(
         RT::tensor_repr_2d(*ip, *input, input_repr),
         epsilon.is_some() ==> TS::tensor2d_shape(input_repr, input_repr.len(),
             geometry.num_key_value_heads * geometry.head_dim),
-        // The plain layout adapter currently uses the uniform/local runtime
-        // geometry. Heterogeneous Gemma-4 always takes the normalized branch.
+        // The plain layout uses uniform or local head geometry. Gemma 4
+        // uses the normalized path for its different local and global heads.
         epsilon.is_none() ==> geometry == P::runtime_policy(runtime).unwrap().local_geometry,
     ensures ({ let (tensor, perm) = out;
         &&& !scope.contains(tensor.id())

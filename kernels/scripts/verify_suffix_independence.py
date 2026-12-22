@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Bounded symbolic causal suffix-independence check for paged attention.
+"""Check which cache entries can affect paged attention on selected shapes.
 
 Symbolically evaluate the standalone, sliding-window and split-KV readers.
-Check which physical K/V lanes occur in each output vector, including both
-split scratch tensors before the merge. The exact window and partition checks
-are bounded to the listed shapes and a reduced head width.
-The unbounded conditional prefix contracts are checked separately.
+Track the physical key and value lanes in each output, including the two
+scratch tensors that feed the merge. These checks use a reduced head width.
+The relational verifier checks the general conditional prefix contracts.
 
-Usage:
-    uv run python scripts/verify_suffix_independence.py
+    uv run --locked python scripts/verify_suffix_independence.py
 """
 
 from __future__ import annotations

@@ -1,8 +1,6 @@
-"""Architecture-neutral physical tensor and KV-cache helpers.
+"""Check tensor shapes and allocate KV caches.
 
-Model families own their weight roles and derive their cache geometry.  This
-module only implements the common, source-attested checks and allocation
-mechanics used after that geometry has been selected.
+Each model family specifies the weight roles and cache geometry.
 """
 
 from __future__ import annotations

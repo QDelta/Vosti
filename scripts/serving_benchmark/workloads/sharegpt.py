@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Generate reproducible raw-ShareGPT workloads for cache-aware benchmarks.
+"""Build serving workloads from ShareGPT conversations.
 
-The natural workload follows the common offline-serving shape: sample the
-first user/assistant turn, keep raw (untemplated) prompts, cap completions at
-512 tokens, and reject requests that exceed the 2,048-token context bound.
+The natural workload uses the first user message without a chat template.
+Cap completions at 512 tokens and the full context at 2,048 tokens.
 
-The prefix-pair workload models branching generation.  Each real ShareGPT
-prompt is followed by two different answer-style suffixes.  Donors are placed
-before consumers so a token-budget-limited scheduler can register the donor's
-full prefix pages before admitting its paired consumer.
+For prefix pairs, append two different suffixes to each prompt. Put the
+donor first so the scheduler can cache full pages before the consumer
+requests the same prefix.
 """
 
 from __future__ import annotations

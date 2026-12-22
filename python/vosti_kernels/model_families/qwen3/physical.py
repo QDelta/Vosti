@@ -1,4 +1,4 @@
-"""Qwen3-owned physical weight contracts."""
+"""Validate the shapes, types and layout of Qwen3 weights."""
 
 from __future__ import annotations
 

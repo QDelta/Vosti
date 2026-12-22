@@ -1,10 +1,7 @@
-"""Intrusive, test-only capture of full next-token logit rows.
+"""Record full next-token logits at the engine's sampling boundary.
 
-This module belongs to the determinism test harness, not to the serving or
-kernel packages.  Test-only import hooks call it at an engine's sampling
-boundary.  Rows are copied to CPU and stored losslessly as float32 ``.npy``
-files with a JSONL index.  This is correctness instrumentation, not a
-performance measurement path.
+The test hooks copy rows to the CPU as float32 `.npy` files and build a
+JSONL index. These transfers affect timing, so disable them for benchmarks.
 """
 
 from __future__ import annotations

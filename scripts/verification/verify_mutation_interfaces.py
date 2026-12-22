@@ -1,4 +1,4 @@
-"""Qualify and generate the neutral KV mutation interface."""
+"""Verify the KV cache writes and generate their shared interface."""
 import argparse
 from pathlib import Path
 import sys
@@ -37,12 +37,12 @@ def check_or_write(body, manifest, *, write=False):
             path.write_text(text)
         elif not path.is_file() or path.read_text() != text:
             raise ValueError(f"stale mutation interface: {path}")
-    print("Mutation interface " + ("updated" if write else "matches qualified source")
-          + "; checked adapters additionally require Verus.")
+    print("KV write interface " + ("updated." if write else "matches the verified sources."))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true")
+    parser.add_argument("--write", action="store_true",
+                        help="Update the interface and manifest. Run make verify-engine to check the adapter.")
     args = parser.parse_args()
     check_or_write(*generate(), write=args.write)

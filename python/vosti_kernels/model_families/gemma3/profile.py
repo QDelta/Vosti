@@ -1,10 +1,4 @@
-"""Validated declarative scope for qualified text-only Gemma 3 profiles.
-
-Kernel contracts are shared by the architecture.  Each model profile binds one
-exact loader configuration to its own static launch inventory.  Selection is
-by the complete resolved configuration, never by a size label or a partial
-geometry match.
-"""
+"""Map supported Gemma 3 configurations to profiles and kernel calls."""
 
 # @kernel-bridge-begin vosti_kernels::gemma3_profile_registry
 from __future__ import annotations

@@ -1,20 +1,13 @@
-// Construct the ghost abstract step and prove `ibm_step` for the executable
-// `refinement_step`. Cache contracts follow from verified scheduler geometry
-// and `model_forward` output; see `proof::cache::semantics` and
+// Construct the independent batch after a concrete engine step and prove
+// `ibm_step`. For each surviving request, `shared_rid_coherence` makes the
+// engine and machine views agree. The machine can therefore take the
+// engine's new request state.
+//
+// Each selected request uses the engine's model dispatch and reads its
+// logical prefix through the block table. The abstract step needs only
+// the resulting cache lengths. We also retain the per-layer stores to
+// prove cache fidelity. See `proof::cache::semantics` and
 // `proof::cache::plan_layout`.
-//
-// Given the engine's real step (`engine_step_relation`) and `inv(old)`, we build
-// `new_ibm` explicitly: each surviving request's machine takes the engine's new
-// request-state (legitimate because `machine_step_transition`/`can_step`/… depend
-// on the state only through its `@`-views, and `shared_rid_coherence` gives
-// view-equality between the engine's `live_requests@[rid]` and the machine's
-// `request_state`).  The machine's KV cache contents are set to the per-layer
-// machine *stores* (so the same `new_ibm` also satisfies the cache contract),
-// but only their *length* matters for `ibm_step`.
-//
-// The architecture-neutral constructor evaluates each selected request with
-// the same closed model dispatch as Engine and relocates its logical cache
-// prefix through the shared block-table contract.
 
 use crate::exec::engine::{Engine, StepReprs};
 use crate::proof::reference::independent_batch_model::*;

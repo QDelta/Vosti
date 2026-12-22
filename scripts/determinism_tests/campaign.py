@@ -42,7 +42,7 @@ def gpu_pids(index):
 
 def wait_for_idle(index):
     while gpu_pids(index):
-        print('WAIT: GPU occupied; no job launched or signalled', flush=True)
+        print('WAIT: GPU in use. Checking again in 30 seconds.', flush=True)
         time.sleep(30)
 
 

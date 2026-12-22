@@ -1,9 +1,7 @@
-"""Checked row-scatter adapter over annotation-generated temporal contracts.
+"""Generate the Verus adapter for scattering rows into the KV cache.
 
-The raw assumptions come exclusively from qualified artifacts. This project's
-row-scatter port mapping and the normalized copy/frame conclusions below are
-checked Verus code, not additional kernel axioms. Geometry is taken from the
-declared tensor types, never a model-family or launch-tile table.
+The qualified annotation supplies the raw assumptions and tensor types.
+Verus checks the port mapping, which rows get copied and which stay unchanged.
 """
 
 import hashlib

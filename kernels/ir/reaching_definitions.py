@@ -1,8 +1,8 @@
-"""Conservative definition provenance over the existing typed statement tree.
+"""Track the definitions that may reach each use in the typed statement tree.
 
-IDs are temporary analysis keys, never serialized IR. Zero denotes an input
-or possibly undefined value. Loops use a finite may-definition fixed point,
-including the zero-iteration path; branches join both predecessor sets.
+Zero represents an input or a possibly undefined value. Branches take the
+union of incoming definitions. Loops iterate to a fixed point that includes
+the zero-iteration path. Definition IDs are local to this analysis.
 """
 
 from . import Assign, For, If, Kernel, Let, MaskedStore, TensorView, Var

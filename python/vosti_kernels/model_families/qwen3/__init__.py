@@ -1,1 +1,1 @@
-"""Qwen3 checkpoint, deployment, physical, profile, and runtime bindings."""
+"""Qwen3 text inference, from checkpoint loading to kernel launches."""

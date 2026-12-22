@@ -1,10 +1,6 @@
-// Per-request stepping abstraction. Mirrors the earlier Dafny request machine
-// but recast as a pure datatype (Dafny had a heap class with mutable state;
-// Verus prefers state-passing datatypes).
-//
-// The exec-side stepping (which threads tracked KV-cache perms and calls
-// `model_forward`) lives in the engine layer; this file is structural —
-// helpers, predicates, and the `RequestMachine` value type.
+// A `RequestMachine` represents one request running independently.
+// This module defines its state and transitions. The engine executes
+// the model and manages the tracked cache permissions.
 
 use crate::model_config::ModelConfig;
 #[cfg(verus_only)]
@@ -90,10 +86,9 @@ pub open spec fn machine_step_transition(
     && post_state.generated_tokens@ == pre_state.generated_tokens@.push(emitted)
 }
 
-// The COMPLETE internal machine transition also pins the next sampler state.
-// Lifecycle equality remains opaque here: it is needed for executable
-// engine/IBM lockstep, but is deliberately absent from cross-execution output
-// determinism (`request_sampling_view_eq`).
+// The full machine transition fixes the next sampler state. Matching
+// a machine with the engine also requires lifecycle agreement. Across
+// executions `request_sampling_view_eq` allows different stopping rules.
 pub open spec fn machine_step_transition_full(
     pre_state: RequestState,
     post_state: RequestState,

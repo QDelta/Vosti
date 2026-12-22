@@ -19,10 +19,10 @@ from scripts.deployment.common import _selected_proof_cases
 
 
 def proof_digest_fixture(contract, specialization):
-    """Use installed interface identities; backend evidence below is synthetic.
+    """Use real interface identities with synthetic backend evidence.
 
-    This is a deployment-schema fixture, not a new qualification run. In
-    particular it must not bypass the real generated-interface admission gate.
+    The fixture exercises bundle validation against the installed interfaces
+    without rerunning kernel qualification.
     """
     rectangular = RECTANGULAR_KERNEL_INTERFACES.get((contract["source"], contract["kernel"]))
     if contract["evidence"] == "exact_effect_certificate":
@@ -216,7 +216,7 @@ def check_required_effect_receipts(self, scope, candidate_factory, validate):
 
 
 class DeploymentContractCases:
-    """Shared deployment fail-closed cases; family tests supply static bindings."""
+    """Check invalid deployments using each family's own bindings."""
 
     def candidate(self):
         return candidate_fixture(self.deployment, self.runtime, self.profile_name)

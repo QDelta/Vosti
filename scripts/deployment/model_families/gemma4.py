@@ -1,4 +1,4 @@
-"""Gemma-4 checkpoint adapter for the shared offline candidate compiler."""
+"""Prepare an unsealed deployment candidate for Gemma 4 text inference."""
 
 import hashlib
 from pathlib import Path

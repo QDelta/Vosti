@@ -1,172 +1,127 @@
 # Verified prefix caching
 
-The engine reuses full KV pages from prompts and generated tokens across
-requests. A released page may stay in the cache with a zero reference count
-until another request reuses it or the scheduler needs the space.
-The proof shows that reused pages contain the KV values for the request's
-token prefix. See [verification](verification.md) for the system-level theorem.
+The engine can reuse full key and value (KV) pages from earlier prompts
+or generated tokens. Even after the last request releases a page, the
+scheduler can keep it until another request needs the space.
+
+A page holds 64 tokens. A 128-token prompt can reuse at most one page.
+A 129-token prompt can reuse two. In both cases the engine must compute
+at least the last prompt row to obtain the logits for sampling.
 
 ## Protocol
 
-### 1. Match before publication
+### 1. Find the longest reusable prefix
 
-`match_cached_prefix` walks page-aligned prompt prefixes from left to right.
-For each page it computes the rolling hash with `chain_hash_span`, uses
-`hash_to_block` as an index, and validates the candidate before accepting it.
-A match requires:
+`match_cached_prefix` walks full prompt pages from left to right and stops
+at the first miss. It uses the rolling hash from `chain_hash_span` to look
+up a candidate in `hash_to_block`. For each candidate it checks the tokens,
+the one-based page depth and the exact physical predecessor. The depths
+increase at each step, so a physical page cannot appear twice in the match.
 
-- every token in the full page to be equal;
-- the stored one-based prefix depth to be correct;
-- the exact physical predecessor to be the page already selected; and
-- the physical page not to occur twice in the request's block table.
+The scheduler decides all matches before it publishes any pages from the
+current step. A request cannot read another row's KV values before that
+row has computed them.
 
-Matching stops at the first miss. It also leaves at least one query position
-uncached, so an admitted row always performs model work and its final prompt
-row can sample.
+### 2. Attach shared pages and reserve space
 
-Planning decides every reuse match before it registers any page produced by
-the same step. A request therefore cannot consume KV values that another row
-in the same forward has not yet materialized.
+`allocate_prefill_from_match` increments the matched pages' reference counts,
+records `cached_prefix_blocks` and allocates the rest of the prompt.
+Even a short prefill chunk reserves space for the full prompt. The slot
+mapping includes only positions that this step will write.
 
-### 2. Attach the prefix and allocate the suffix
+Shared pages are full and immutable. Only an exclusively owned partial tail
+can grow in place, so sharing needs no copy-on-write operation.
 
-`allocate_prefill_from_match` increments the matched pages' refcounts,
-allocates fresh pages for the remaining prompt, and records
-`cached_prefix_blocks`. The request's slot mapping contains only the uncached
-suffix. Shared pages are full and immutable; the only in-place append targets
-an exclusively owned non-full tail. No copy-on-write transition is needed for
-shared prefix pages.
+Under memory pressure the scheduler accounts for the uncached suffix and
+pending commits. If it has to reclaim pages, it repeats the match against
+the remaining cache.
 
-### 3. Plan partial prefill
+### 3. Plan the prefill chunk
 
-For a row with cached prefix length `c` tokens and selected endpoint `e`:
+Let `c` be the number of cached tokens and `e` the exclusive endpoint of the
+chunk. The engine processes token positions `[c, e)`. The cumulative query
+length increases by `e - c` and the cumulative key length by `e`. The block
+table covers all `e` positions, while the slot mapping covers only `[c, e)`.
 
-- input IDs and positions cover `[c, e)`;
-- the query cumulative length advances by `e - c`;
-- the key cumulative length advances by `e`;
-- the block table covers the complete logical prefix through `e`; and
-- the slot mapping covers exactly the newly computed suffix positions.
+A non-final chunk ends on a page boundary. It fills KV pages without
+emitting a token. The batched sampler may compute a candidate for that row,
+but the engine discards it. Commit releases the request's temporary pages
+and returns the unchanged request to the front of the waiting queue.
+The next plan schedules running decode requests first, then tries to resume
+the prompt while the completed pages are still cached.
 
-A non-final endpoint is page-aligned and has a false sample mask. The step
-registers its completed full pages; after model execution, commit releases the
-transient residency and returns the unchanged request to the front of the
-waiting queue. The next plan schedules running decode rows first, then tries
-to resume this prompt while its completed pages are still cached. Only the
-final prompt chunk is sampled.
+Only a final chunk can enter decode. Before it joins other running requests,
+the scheduler checks whether vacant and reclaimable pages can cover their
+remaining output budgets, including the new request's. It accounts for pages
+already shared and pages that the new request will pin. Large output limits
+can therefore reduce concurrency even when requests often stop early. A
+request running alone can still start if its maximum output exceeds the pool.
 
-The allocator reserves residency for the complete prompt on every chunk.
-Before a final prefill joins other running requests, the planner checks that
-vacant and reclaimable pages can cover their remaining output budgets. It
-accounts for shared pages already held by another request and for zero-ref
-pages the new request will pin. This can reduce concurrency when clients
-request large output limits and stop early on EOS. A request running alone
-can still start when its maximum output would exceed the pool.
+### 4. Publish completed pages
 
-The batched sampling tail may compute a candidate for a non-sampling row and
-discard it.
+`publish_full_prefix_pages` records the rolling hash, depth and physical
+parent of each newly completed page. These fields record the page's
+**provenance**. The hash index determines which pages a lookup can find.
 
-### 4. Register completed pages
+Two requests in the same batch can compute separate physical copies of the
+same prefix. The first copy wins the index entry. A child of the second
+copy would fail the matcher's parent check, so the scheduler leaves that
+child out of the index. It still records provenance for both copies and
+their descendants. The reserved hash value zero also stops indexing a chain.
 
-`publish_full_prefix_pages` stamps every newly completed full prompt page with:
-
-- its rolling content hash;
-- its one-based logical prefix depth; and
-- its exact physical parent page.
-
-It inserts an absent hash into `hash_to_block`; the first writer remains the
-registry target. A zero hash is reserved and is not registered.
-
-The engine also publishes completed decode pages after the model forward and
-before commit appends the next sampled token or releases a finished request.
-The newly sampled token has no KV yet and is excluded from this publication.
-
-Registration is scheduler metadata. The semantic proof of the model forward
-and KV scatter establishes that newly published physical cells contain the
-canonical KV values before those cells can be reused by a later step.
+For prefill, planning publishes metadata after matching all requests.
+The forward pass and KV scatter establish the page contents before a later
+step can reuse them. For decode, the engine publishes newly completed pages
+after the forward pass and before commit. The sampled token has no KV yet.
 
 ### 5. Release and reclaim
 
-`deallocate` walks a request's block table from child to parent. A page whose
-refcount reaches zero is handled as follows:
+`deallocate` drops references from child to parent. When a page's reference
+count reaches zero, its provenance determines where it goes.
 
-- an unregistered page is removed immediately and its ID enters `free_queue`;
-- a provenance-bearing page remains resident and enters `cached_queue`.
+| Page state | Scheduler action |
+| --- | --- |
+| No provenance (`prefix_depth == 0`) | Release the page and put its ID in `free_queue`. |
+| Has provenance, whether indexed or not | Keep the page resident and put it in `cached_queue`. |
 
-`free_queue` therefore contains exactly vacant IDs. `cached_queue` contains
-exactly resident zero-reference provenance pages, ordered so children precede
-cached parents. Its head is consequently a provenance leaf.
-
-Under pressure, `reclaim_cached_leaves_until` repeatedly calls
-`evict_one_cached_leaf`. Eviction removes the resident leaf, conditionally
-clears its registry entry, and transfers its physical ID to `free_queue`.
-Before prefill, the scheduler calculates the space needed for the uncached
-suffix and pending commits. It reclaims pages if needed, then repeats prefix
-matching against the remaining cache.
+Cached children precede their parents. The head of `cached_queue` is
+therefore a leaf. Under pressure, `reclaim_cached_leaves_until` calls
+`evict_one_cached_leaf` until enough space is free. Eviction removes an
+index entry only if it points to that page, then returns the ID to
+`free_queue`. No resident child can still refer to the old contents when
+the scheduler reuses the ID.
 
 ## Why hashes are not trusted
 
-The rolling hash is only an accelerator. Correctness does not assume collision
-resistance or injectivity. Exact page tokens prevent a collision within the
-page from being accepted, while prefix depth and the exact physical-parent
-chain prevent a byte-identical page computed under another causal context from
-being spliced into the request. A collision may cause a miss or select which
-equal-hash page remains indexed; it cannot by itself justify reuse.
-
-Physical IDs also need no globally unique generation number. The persistent
-provenance closure and child-before-parent eviction order ensure that an ID is
-not recycled while a resident child can still name its old incarnation. This
-is a lifetime property over the current provenance forest.
+The hash narrows the search. A collision can cause a cache miss, but the
+matcher accepts a page only after checking its tokens, depth and parent.
+Two identical pages following different token histories can have different
+KV values. Checking the entire parent chain keeps those histories separate.
 
 ## Proof structure
 
-The proof separates structural scheduler facts from semantic KV
-facts.
+| Property | What the proof establishes | Source |
+| --- | --- | --- |
+| Scheduler invariants | `cs_valid`, `free_queue_valid` and `persistent_provenance_closed` cover ownership, queues, chains and safe eviction. `allocate_prefill_reuse_success` identifies the accepted chain. | [Scheduler proofs](../src/proof/scheduler/) |
+| Page contents | `provenance_cache_fidelity` covers every resident chain, including unindexed pages. `registered_cache_fidelity` specializes it to cache hits. | [Provenance](../src/proof/cache/provenance.rs) |
+| Preservation | New writes miss inherited pages, completed pages receive the correct KV values and reclamation preserves the surviving pages. | [Cache semantics](../src/proof/cache/semantics.rs) |
+| Observable outputs | Fresh prefill, cached prefill and decode all refine the same independent request machine. | [Step refinement](../src/proof/engine/refinement.rs) and [theorem](../src/proof.rs) |
 
-1. Scheduler invariants. `cs_valid`, `free_queue_valid`, and
-   `persistent_provenance_closed` cover refcounts, unique per-request block
-   tables, exact queue membership, immutable shared pages, registered physical
-   chains, and safe leaf eviction. `allocate_prefill_reuse_success` exports the
-   exact accepted pre-state chain.
-2. Physical-prefix semantics. `provenance_cache_fidelity` states that every
-   resident provenance chain, including zero-reference and collision-hidden
-   pages, contains canonical KV cells for its exact token prefix.
-   `registered_cache_fidelity` is the registry-facing consequence used by a
-   cache hit.
-3. Step preservation. The architecture-neutral cache-discharge proof shows
-   that inherited pages are outside current scatter writes, newly completed
-   pages receive canonical KV, and reclamation preserves fidelity for all
-   surviving pages.
-4. Observable refinement. Cold prefill, cached partial prefill, and decode
-   all refine the same independent request machine. Finite-trace induction then
-   feeds the generic static and dynamic per-request prefix-equality theorems.
-
-The stable code locations are:
-
-| Concern | Location |
-|---|---|
-| Publication and matching | `src/exec/cache_scheduler/prefix_cache.rs` |
-| Release and pressure eviction | `src/exec/cache_scheduler/reclamation.rs` |
-| Planning and chunk geometry | `src/exec/cache_scheduler/planning.rs` |
-| Structural invariants | `src/proof/scheduler/` |
-| Canonical-cache predicates | `src/proof/cache/provenance.rs` |
-| Semantic preservation | `src/proof/cache/semantics.rs` |
-| Trace refinement | `src/proof/engine/refinement.rs`, `src/proof.rs` |
+The scheduler code lives in [planning](../src/exec/cache_scheduler/planning.rs),
+[matching and publication](../src/exec/cache_scheduler/prefix_cache.rs) and
+[reclamation](../src/exec/cache_scheduler/reclamation.rs). The
+[prefix tests](../tests/prefix_cache.rs) and
+[pressure tests](../tests/cache_scheduler_pressure.rs) cover duplicate
+parents and reuse under pressure. The [cold/warm experiment](../scripts/determinism_tests/README.md)
+checks for actual reuse and compares logit bits on the device.
 
 ## Limitations
 
-The proof does not select an access-recency policy. The current ordering is
-constrained only where safety requires child-before-parent eviction; policy
-among eligible leaves affects hits and admission, not correctness.
+The proof permits different replacement policies among eligible leaves.
+It guarantees neither fairness nor completion. Sliding-window attention
+still retains the full causal prefix. Evicting older rows would require a
+proof that they cannot affect the output.
 
-Sliding-window attention still retains and reasons about the complete causal
-KV prefix. Prefix caching does not establish window-only dependence and does
-not license eviction of rows outside the configured attention window.
-
-The cold/warm test in `scripts/determinism_tests/` checks that reuse occurred
-and compares the selected logit rows bit-for-bit. This test is separate from
-the proof.
-
-The result remains conditional on the trusted runtime representation bridge,
-the imported KV-scatter copy/frame theorem, and the attention finite-value premise
-listed in [verification](verification.md#open-gaps). Fairness and eventual completion are also
-outside the theorem.
+The [verification assumptions](verification.md#open-gaps) include the
+runtime representation, the imported KV scatter contract and finite
+attention values.

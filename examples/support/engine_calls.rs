@@ -1,4 +1,4 @@
-// Test-driver multi-call engine lifetime. No model-family or engine semantics.
+// Keep one engine alive across calls in the determinism tests.
 use crate::engine_benchmark::{run_prepared_requests, PreparedRequest};
 use serde::Deserialize;
 use serde_json::{json, Value};

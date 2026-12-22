@@ -1,9 +1,7 @@
-"""One fail-closed annotation-to-artifact entrypoint for relational goals.
+"""Check that relational evidence proves the exact prepared theorem.
 
-The unified analysis proves equality; this boundary requires qualified typed
-evidence bound to that exact prepared theorem. Consumers must explicitly retain
-any analyzer-added conditions. Neither operation authenticates the trusted
-Python producer or proves its correspondence with physical GPU execution.
+Consumers must retain any conditions the analysis adds. The result relies
+on the Python verifier and on the backend executing the modeled operations.
 """
 
 from .contract_schema import validate_relational_contract
@@ -25,9 +23,20 @@ def validate_dataflow_artifact(
     physical realizability or discharge analyzer-added numerical conditions.
     """
     if not report.proved or report.unsupported_reason is not None:
-        raise ValueError("relational verifier: failed or unsupported dataflow proof")
+        failed = next((check for check in report.checks if not check.proved), None)
+        reason = report.unsupported_reason or "no proof checks"
+        if failed is not None:
+            reason = f"{failed.name} ({failed.details[:200]})"
+        raise ValueError(
+            "relational verifier: failed or unsupported dataflow proof for "
+            f"{report.kernel_name}.{report.goal_name} {dict(report.constants)}: {reason}"
+        )
     if report.verified_contract is None:
-        raise ValueError("relational verifier: missing qualified artifact")
+        raise ValueError(
+            f"relational verifier: missing qualified artifact for {report.kernel_name}."
+            f"{report.goal_name} {dict(report.constants)} "
+            f"(annotation satisfiability {report.annotation_satisfiability})"
+        )
     actual = report.verified_contract.to_data()
     expected = _build_verified_dataflow_contract(prepared, report)
     if expected is None or report.verified_contract != expected:

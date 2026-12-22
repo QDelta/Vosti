@@ -1,4 +1,4 @@
-//! Llama 3 physical weight roles and their semantic projection.
+//! Map physical Llama 3 weights to their roles in the model proof.
 
 use crate::model_config::ModelArchitecture;
 use crate::boundary::model_families::llama3::config::Llama3Config;

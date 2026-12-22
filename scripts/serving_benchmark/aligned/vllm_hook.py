@@ -1,8 +1,8 @@
-"""Single-GPU vLLM adapter, preserving its default asynchronous scheduling.
+"""Time a fixed batch in vLLM with asynchronous scheduling enabled.
 
-Admission is buffered before the scheduler until the entire cohort arrives.
-Timing surrounds normal schedule/execute/sample, not HTTP or output formatting.
-Only interval boundaries synchronize; no per-decode-step GPU synchronization.
+Wait for every request before admission. The interval covers scheduling,
+execution and sampling. HTTP and output formatting fall outside it.
+Synchronize the GPU only at interval boundaries.
 """
 import hashlib
 import json

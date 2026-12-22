@@ -1,7 +1,7 @@
-"""Qualify named typed goals without kernel-name or theorem-name dispatch.
+"""Check each named goal against the prepared kernel IR.
 
-Relational equality and temporal effects use their respective analyses of the
-same prepared IR. Neither proof kind can silently fall back to the other.
+Relational equality and exact effects have separate proof rules. The goal
+selects the analysis, independently of the kernel and theorem names.
 """
 
 from dataclasses import fields, is_dataclass

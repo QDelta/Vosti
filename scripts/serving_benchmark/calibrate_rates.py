@@ -1,7 +1,7 @@
-"""Choose shared per-model offered rates from completed C4 multi-session runs.
+"""Choose two arrival rates per model from runs with four concurrent sessions.
 
-This is a finite-workload pilot reference, not a saturation-capacity estimate.
-All engines receive the same two rates for a model, including both contexts.
+Use the same rates across engines and context lengths. These short runs
+give a reference load and cannot establish saturation throughput.
 """
 from __future__ import annotations
 

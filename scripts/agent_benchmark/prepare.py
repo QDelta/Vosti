@@ -1,4 +1,4 @@
-"""Freeze a seeded SWE-bench Lite pilot; never expose grading fields to agents."""
+"""Select SWE-bench Lite issues by seed and keep grading data separate from agent inputs."""
 from __future__ import annotations
 
 import argparse
@@ -40,13 +40,13 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--agent-source', type=Path, required=True)
     parser.add_argument('--model', required=True, help='Checkpoint key in the qualified serving launch')
-    parser.add_argument('--mode', action='append', required=True, help='Qualified mode; repeat as needed')
+    parser.add_argument('--mode', action='append', required=True, help='Select a qualified mode. Repeat to include more modes.')
     parser.add_argument('--concurrency', type=int, default=1)
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--count', type=int, default=10)
     parser.add_argument('--difficulty')
     parser.add_argument('--revision')
-    parser.add_argument('--dataset-arrow', type=Path, help='Reuse a cached test split; requires its pinned revision')
+    parser.add_argument('--dataset-arrow', type=Path, help='Reuse a cached test split with its pinned --revision')
     args = parser.parse_args()
     if args.concurrency <= 0 or len(set(args.mode)) != len(args.mode):
         parser.error('positive concurrency and unique modes required')
@@ -58,7 +58,7 @@ def main():
         from huggingface_hub import HfApi
         import yaml
     except ImportError as error:
-        parser.error(f'{error}; install the optional agent environment described in '
+        parser.error(f'{error}. Install the optional agent environment described in '
                      'scripts/agent_benchmark/README.md#environment')
     revision = args.revision or HfApi().dataset_info(DATASET).sha
     rows = (list(Dataset.from_file(str(args.dataset_arrow))) if args.dataset_arrow else
@@ -89,9 +89,9 @@ def main():
         upstream_agent_config_sha256=sha(config_path),
         files={str(root/name): sha(root/name) for name in ['instances.json','grading-instances.json','agent-config.json','packages.json']},
         sampling=dict(temperature=0, top_p=1, ignore_eos=False),
-        context_policy='stop task before exceeding context; no silent truncation',
-        timing='exclude environment preparation and grading; include tools in task wall time',
-        attempt_policy='one attempt per issue per mode; no best-of or silent retries')
+        context_policy='Stop the task if the prompt and output budget exceed the context limit.',
+        timing='Task time includes tool calls and excludes setup and grading.',
+        attempt_policy='Run each issue once per mode without retries.')
     save(root/'plan.json', plan)
     print(json.dumps(dict(plan=str(root/'plan.json'), instances=[r['instance_id'] for r in instances]), indent=2))
 

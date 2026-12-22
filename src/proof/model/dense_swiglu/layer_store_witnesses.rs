@@ -986,9 +986,8 @@ pub proof fn lemma_chain_layer_store(
     }
 }
 
-// MODEL-LEVEL store characterization: the post-step cache at `layer` is one
-// scatter store of `model_layer_kv_rows(config, layer)` over the PRE-step cache at
-// `layer`, with the plan's slot vector.
+// A step updates the cache at `layer` with a single scatter of
+// `model_layer_kv_rows(config, layer)` into the slots in the plan.
 pub proof fn lemma_model_forward_layer_store(
     config: DenseSwiGluForwardConfigRepr,
     wr: ModelWeightsRepr,

@@ -1,4 +1,4 @@
-"""Reproducible implementation/specification/proof source-effort inventory."""
+"""Count implementation, specification and proof lines and render the paper table."""
 
 import argparse
 import ast
@@ -182,7 +182,7 @@ def collect(root):
     rust_paths = [p for p in assigned if p.endswith('.rs')]
     helper = ROOT / 'target/effort-accounting/debug/paper-effort-rust'
     if not helper.is_file():
-        raise RuntimeError('missing Rust classifier; run cargo build --offline --locked --manifest-path scripts/effort/rust/Cargo.toml --target-dir target/effort-accounting first')
+        raise RuntimeError('Missing Rust classifier. Run cargo build --offline --locked --manifest-path scripts/effort/rust/Cargo.toml --target-dir target/effort-accounting first')
     rust = json.loads(command([str(helper), *rust_paths], root))
     claim_surface = json.loads((root / 'audit/claim_surface.json').read_text())
     dependencies = load_dependencies(root)
@@ -221,9 +221,13 @@ def collect(root):
     return dict(schema='paper.effort.v3',
                 framework_commit=revision,
                 kernel_sources_sha256=resolve_kernel_sources(root)[1],
-                counting='Nonblank physical source lines; original syntax-based partitions retained. Documentation excluded; structured kernel annotation comments included. No macro expansion in line classification. Reviewed purposes subdivide the compiler-resolved trace/trusted closure; auxiliary specification is presented as proof effort.',
-                scope='Tracked engine/model/proof source, serving bindings, scoped Triton modules and wrappers, verifier infrastructure, and certificate/deployment integration. Shared sources counted once across all repository model families.',
-                exclusions='Tests, benchmarks, ordinary examples, build/package metadata, generated certificates, third-party dependencies, and unrelated development scripts.',
+                counting='Count nonblank source lines without expanding macros. Include structured kernel '
+                         'annotations and exclude documentation. Retain the original syntax counts. '
+                         'The table groups specifications by purpose and counts auxiliary specifications as proof.',
+                scope='Engine, models, proofs, serving bindings, selected Triton kernels and wrappers, '
+                      'verification tools and deployment code. Count shared sources once across families.',
+                exclusions='Tests, benchmarks, ordinary examples, build and package metadata, generated certificates, '
+                           'third-party dependencies and unrelated scripts.',
                 generated_excluded=sorted(generated), scope_manifests=scopes, totals=totals, files=rows,
                 specification_audit=split_audit,
                 purpose_audit=purpose_audit,
@@ -269,7 +273,7 @@ def presentation_totals(data):
 def render_table(data):
     lines = [r'\begin{table}[t]', r'\centering', r'\footnotesize',
              r'\setlength{\tabcolsep}{3.5pt}',
-             r'\caption{Source-size estimates (lines). Specification is divided by purpose; proof effort includes auxiliary specification. Runtime contracts count imported runtime declarations and kernel annotations; supporting definitions belong to concrete instantiation.}',
+             r'\caption{Source lines by component and purpose. Proof includes auxiliary specifications. Runtime contracts include imported runtime declarations and kernel annotations. Supporting definitions count toward concrete instantiation.}',
              r'\label{tab:effort}', r'\begin{tabular}{lrrrrr}', r'\toprule',
              r'Component & Impl. & Abstract spec. & Concrete inst. & Runtime contracts & Proof \\', r'\midrule']
     groups = presentation_totals(data)
@@ -294,8 +298,8 @@ def inventory_matches(saved, current):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--root', type=Path, default=ROOT)
-    parser.add_argument('--check', action='store_true')
+    parser.add_argument('--root', type=Path, default=ROOT, help='Checkout to count (defaults to this checkout)')
+    parser.add_argument('--check', action='store_true', help='Recount and compare with the saved JSON and LaTeX files')
     args = parser.parse_args()
     data = collect(args.root.resolve())
     output = args.root.resolve() / 'target/effort'

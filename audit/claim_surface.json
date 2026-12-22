@@ -24,19 +24,19 @@
       "name": "finite_attention_values",
       "predicate": "boundary::tensor_runtime::paged_attention_numeric_domain",
       "status": "assumed",
-      "scope": "Every V lane consumed by a reachable deployed attention dot is finite; unused cache-pool storage is irrelevant."
+      "scope": "Every value lane used by a deployed attention dot product is finite. Unused cache storage is outside this assumption."
     },
     {
       "name": "cuda_graph_replay_fidelity",
       "predicate": "boundary::tensor_runtime::cuda_graph_replay_fidelity",
       "status": "assumed",
-      "scope": "When an overlay remains paired with one engine and its stable weight/KV addresses, replay faithfully executes the canonical eager launch captured for the installed exact or padded metadata; graph_cover proves projection from padded pure-decode launches to the real step."
+      "scope": "A CUDA graph stays paired with one engine and stable weight and KV addresses. Replay must reproduce the eager launch for the captured exact or padded metadata. The graph_cover proof projects padded decode results onto the real requests."
     },
     {
       "name": "qualified_kernel_plan_identity",
       "predicate": "boundary::tensor_runtime::model_runtime_kernel_plan_id",
       "status": "runtime_guarded",
-      "scope": "Cross-trace determinism compares only executions carrying the same sealed deployment SHA-256 identity; no cross-configuration or cross-hardware kernel equivalence is claimed."
+      "scope": "Both executions must use the same sealed deployment, identified by its SHA-256 digest. The theorem does not compare configurations or hardware."
     }
   ],
   "top_level_claims": [
@@ -88,7 +88,7 @@
       "limitations": [
         "valid_fresh_requests_only",
         "caller_supplied_deployment_resources",
-        "gemma3_llama3_qwen3_text_closed_dispatch",
+        "gemma3_gemma4_llama3_qwen3_text_closed_dispatch",
         "fixed_semantic_model"
       ]
     },
@@ -115,7 +115,7 @@
       "limitations": [
         "conditional_numeric_domain",
         "sampler_free_logits_only",
-        "gemma3_llama3_qwen3_text_closed_dispatch",
+        "gemma3_gemma4_llama3_qwen3_text_closed_dispatch",
         "fixed_semantic_model",
         "no_progress_or_completion"
       ]
@@ -148,7 +148,7 @@
       "limitations": [
         "cuda_graph_replay_fidelity_when_enabled",
         "conditional_numeric_domain",
-        "gemma3_llama3_qwen3_text_closed_dispatch",
+        "gemma3_gemma4_llama3_qwen3_text_closed_dispatch",
         "cuda_graph_family_signature_policy",
         "no_progress_or_completion"
       ]
@@ -179,7 +179,7 @@
       "limitations": [
         "conditional_numeric_domain",
         "caller_supplied_runtime_bindings",
-        "gemma3_llama3_qwen3_text_closed_dispatch",
+        "gemma3_gemma4_llama3_qwen3_text_closed_dispatch",
         "fixed_semantic_model",
         "no_progress_or_completion"
       ]
@@ -208,7 +208,7 @@
       "limitations": [
         "certified_traces_only",
         "common_available_prefix_only",
-        "gemma3_llama3_qwen3_text_closed_dispatch",
+        "gemma3_gemma4_llama3_qwen3_text_closed_dispatch",
         "fixed_semantic_model",
         "same_qualified_kernel_plan_only",
         "no_progress_or_completion"
@@ -239,7 +239,7 @@
         "certified_traces_only",
         "target_id_nonreuse",
         "common_available_prefix_only",
-        "gemma3_llama3_qwen3_text_closed_dispatch",
+        "gemma3_gemma4_llama3_qwen3_text_closed_dispatch",
         "fixed_semantic_model",
         "same_qualified_kernel_plan_only",
         "no_progress_or_completion"

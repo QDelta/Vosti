@@ -1,8 +1,7 @@
-"""Run a validated job list against one owned server; wrap with GPU telemetry.
+"""Run a sequence of jobs against one server and record GPU telemetry.
 
-This worker never launches another GPU job while a server is alive. It retains
-raw server logs, commands, endpoint evidence and each client's result. A failed
-client stops the trial; no measurement is silently retried in a warm cache.
+Keep the commands, server logs, endpoint checks and client results.
+Stop on client failure because retrying could reuse a warm cache.
 """
 from __future__ import annotations
 

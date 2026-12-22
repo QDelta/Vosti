@@ -1,9 +1,7 @@
-"""Shared immutable runtime capability for qualified dense model families.
+"""Bind a dense model to a qualified runtime for one engine.
 
-Family modules provide a closed profile registry and deployment adapter. This
-module owns source attestation, immutable launch-plan binding, and the narrow
-primitive capability consumed by checked Rust composition. There is no
-process-global selected model and no online launch selection.
+Each family supplies its profiles and deployment adapter. The runtime checks
+the sources and fixes the launch plan before Rust calls any primitives.
 """
 
 from __future__ import annotations

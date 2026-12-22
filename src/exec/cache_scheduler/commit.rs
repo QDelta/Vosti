@@ -83,12 +83,9 @@ impl CacheScheduler {
             forall|r: RequestId|
                 #[trigger] final(self).live_requests@.contains_key(r)
                 ==> old(self).live_requests@.contains_key(r),
-            // Full step characterization (2026-08-05) — the facts
-            // `engine_step_relation` previously attributed to commit on trust:
-            // out's domain is drawn from the scheduled ids; every surviving
-            // request either took the FULL machine transition (if committed)
-            // or is untouched; and an old live request survives iff it did not
-            // finish by appending its committed token.
+            // Only scheduled requests that emit appear in `out`. Appending
+            // the sample removes a finished request. Every other live request
+            // either takes the full machine transition or keeps its state.
             forall|r: RequestId| #[trigger] out@.contains_key(r) ==>
                 step_plan_emits(plan, r),
             forall|r: RequestId| #[trigger] final(self).live_requests@.contains_key(r) ==>
@@ -120,9 +117,9 @@ impl CacheScheduler {
             slot_mapping_aligned(final(self)),
             tail_write_exclusive(final(self)),
             residency_running_aligned(final(self)),
-            // Residency evolution: uncommitted requests
-            // keep their residency verbatim; committed survivors EXTEND
-            // their block tables; the domain only shrinks.
+            // Commit can remove residencies. Uncommitted requests keep
+            // theirs, and surviving committed requests retain their old
+            // block tables as prefixes.
             forall|r: RequestId|
                 !out@.contains_key(r)
                 && !step_plan_parks(plan, r)

@@ -1,12 +1,11 @@
-//! Vosti: verified deterministic LLM serving.
+//! Vosti verifies that serving decisions preserve logits and sampled tokens.
 //!
-//! Engine identities live in `types`, model configuration in `model_config`,
-//! and checked execution in `exec`,
-//! external contracts in `boundary`, the public definition in `spec`, and
-//! reference models and supporting arguments in `proof`.
+//! The public specification is in `spec` and its proof is in `proof`.
+//! `exec` implements the engine and `boundary` describes its external calls.
+//! `types` defines shared identifiers and `model_config` holds model settings.
 
-// Verus keeps ghost imports/bindings that ordinary Rust erases. Do not suppress
-// dead_code: unused private executable code should remain visible.
+// Ordinary Rust erases Verus ghost bindings. Keep dead_code warnings
+// enabled so unused executable code still shows up.
 #![allow(unused_imports)]
 #![allow(unused_variables)]
 #![allow(unused_assignments)]

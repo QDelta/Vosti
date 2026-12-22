@@ -1,4 +1,4 @@
-"""Client-visible inference accounting; these are not GPU kernel timings."""
+"""Measure request timing, token counts and overlap as seen by the client."""
 
 
 def interval_union_s(intervals):
@@ -28,7 +28,7 @@ def inference_accounting(records, campaign_s):
     timestamps_known = all('request_started_monotonic_s' in r for r in records)
     active = interval_union_s([(r['request_started_monotonic_s'], r['request_finished_monotonic_s'])
                               for r in records]) if timestamps_known else None
-    # The first output is produced by prefill, not a subsequent decode step.
+    # Prefill produces the first output token of each request.
     decode_estimate = sum(max(0, r['usage']['completion_tokens']-1) for r in records)
     visible_decode = sum(max(0, r['usage']['completion_tokens']-1) for r in visible)
     visible_uncached = sum(r['usage']['prompt_tokens']-c for r,c in zip(records,cached)
@@ -47,4 +47,6 @@ def inference_accounting(records, campaign_s):
         prefill_client_proxy_tokens_s=visible_uncached/ttft if visible_uncached is not None and ttft else None,
         decode_client_proxy_tokens_s=visible_decode/generation if generation else None,
         gpu_only_inference_s=None,
-        note='Request sums overlap across sessions. TTFT includes queueing and first-token production; generation includes scheduling and transport. Decode token count subtracts one output per call, not instrumented kernel work. Missing cache counts remain unknown.')
+        note='Request times can overlap. TTFT includes queueing and first-token production. '
+             'Generation time includes scheduling and transport. The decode estimate excludes '
+             'the first token of each call. Missing cache counts remain unknown.')

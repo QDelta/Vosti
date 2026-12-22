@@ -1,4 +1,4 @@
-"""One live SWE-bench mode, invoked under the existing GPU telemetry wrapper."""
+"""Run one SWE-bench Lite mode under the GPU monitor."""
 from __future__ import annotations
 
 import argparse

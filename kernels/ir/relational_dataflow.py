@@ -1,20 +1,14 @@
-"""Goal-driven relational dataflow over the existing typed kernel IR.
+"""Prove equality on requested output regions of two kernel executions.
 
-This module composes the per-position forward analysis with guarded backward
-dependency propagation, then discharges the resulting rectangular equality
-obligations through the ordinary relational proof driver.  It deliberately
-does not define another kernel IR.
+Propagate element facts forward, then trace dependencies backward under
+their guards. The proof driver checks the resulting rectangular equalities
+for both batch invariance and selected-row attention.
 
-The supported fragment includes straight-line control flow, stateless source
-maps, same-range ordered folds, and unequal ascending ranges whose one-sided
-iterations are proved to be exact identity transitions. A single symbolic
-loop-body execution is used only after loop-carried facts are forgotten and
-the back edge has an explicit region-stable recurrence summary.
-
-Production batch and conditional selected-row consumers use this analysis's
-canonical artifact through the shared relational verifier. Regional SMT checks
-are internal proof components, not a second artifact producer. Selected-row attention uses
-the same named-goal entrypoint, with no separate attention proof producer.
+The analysis supports straight-line code, stateless maps and ordered folds.
+For ascending ranges of unequal length, every unmatched iteration must
+preserve the carried state exactly. Before analyzing a loop body once
+symbolically, discard facts about carried values and establish that the
+recurrence preserves the required regions across the back edge.
 """
 
 from __future__ import annotations

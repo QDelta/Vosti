@@ -1,9 +1,8 @@
-"""Read-only native plan witnesses, outside CUDA graph capture.
+"""Record the host lengths that Vosti supplies before CUDA graph capture.
 
-materialize_step_plan in src/exec/cache_scheduler/mod.rs calls seq_lens_tensor
-exactly twice, in Q then K order. Record those host inputs, not inferred token
-counts or padded graph buffers. The source-bound worker and strict pair checks
-make drift fail closed.
+`materialize_step_plan` in `src/exec/cache_scheduler/mod.rs` calls
+`seq_lens_tensor` twice per step, first for queries and then for keys.
+Check the pair before using it to describe the actual batch.
 """
 import json
 import os

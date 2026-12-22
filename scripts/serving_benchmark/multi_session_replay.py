@@ -1,8 +1,4 @@
-"""Seeded multi-session replay preset and pure timing/report helpers.
-
-Execution uses the general multi-turn serving runner; historical campaign
-controllers and their private deployment directories are not required.
-"""
+"""Prepare seeded session arrivals and summarize multi-turn replay results."""
 import copy
 from pathlib import Path
 import random

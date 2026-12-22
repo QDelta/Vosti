@@ -1,7 +1,6 @@
-//! Shared checked initialization, compute and admission refinement.
-//!
-//! These invariants and certificate witnesses support both trace proofs. None
-//! is a premise of the explicit execution specification's transition relation.
+//! Initialization, computation and admission preserve the engine invariant.
+//! Both trace proofs use the witnesses constructed here. The public
+//! transition relation leaves those witnesses implicit.
 
 use crate::exec::cache_scheduler;
 use crate::exec::engine::{self, Engine, StepReprs};
@@ -17,10 +16,9 @@ use vstd::prelude::*;
 
 verus! {
 
-/// Stable engine state for a fixed semantic model. The existential IBM is a
-/// proof witness, not part of the observable serving specification.
-/// These predicates stay solver-opaque by default, but checked interpretation
-/// proofs may reveal them explicitly to construct hidden witnesses.
+/// A stable engine state for one semantic model. The proof constructs
+/// an independent batch as a witness. Execution records omit it. The
+/// predicate stays opaque until a proof reveals it to recover the witness.
 #[verifier::opaque]
 pub open spec fn serving_inv(
     engine: &Engine,

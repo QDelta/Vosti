@@ -1,4 +1,4 @@
-// Qwen3 inference through the architecture-dispatched Engine.
+// Qwen3 text inference with the Vosti engine.
 
 use vosti_verus::boundary::model_families::qwen3::deployment as QWEN_DEPLOYMENT;
 

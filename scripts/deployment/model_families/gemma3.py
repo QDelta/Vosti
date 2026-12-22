@@ -1,4 +1,4 @@
-"""Prepare an unsealed backend-qualification candidate for Gemma 3."""
+"""Prepare an unsealed deployment candidate for Gemma 3 text inference."""
 
 from __future__ import annotations
 

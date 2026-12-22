@@ -1,9 +1,4 @@
-// Architecture-independent page geometry and sequence arithmetic.
-//
-// Opacity discipline: helpers that hide non-linear arithmetic (BlocksNeededFor,
-// block_table_slot, slot_in_cache, cache_at) are `closed spec fn` so Z3 doesn't
-// auto-unfold them outside focused proof blocks (`reveal_with_fuel` or
-// `proof { reveal(...); }`).
+// Page geometry and sequence offsets shared by the scheduler and model proofs.
 
 use crate::types::BlockId;
 #[cfg(verus_only)]
@@ -47,26 +42,21 @@ pub open spec fn synthetic_cache_reprs(
     Seq::new(num_layers, |_i: int| (zero_layer, zero_layer))
 }
 
-// Number of physical blocks needed to hold `token_count` tokens.
-//
-// Open so other modules (e.g. batch_invariance) can reason about the body
-// without a `reveal()` boundary.  At this codebase size the auto-unfolding
-// cost is fine; if Z3 starts choking we can switch to `#[verifier::opaque]`
-// + targeted `reveal` later.
+// Round the token count up to a whole number of blocks. This definition
+// is open so callers can use the formula directly.
 pub open spec fn blocks_needed_for(token_count: nat) -> nat {
     if token_count == 0 { 0 }
     else { ((token_count - 1) / BLOCK_SIZE_SPEC as int + 1) as nat }
 }
 
-// If a position is within a sequence, the block holding it is within the
-// block budget.  Single non-linear-arithmetic fact, exposed as a lemma.
+// Every position in the sequence fits within its block budget.
 pub proof fn lemma_blocks_needed_covers_pos(pos: nat, token_count: nat)
     requires pos < token_count,
     ensures pos / BLOCK_SIZE_SPEC < blocks_needed_for(token_count),
 {
 }
 
-// Consecutive-monotone cu sequences are (non-strictly) monotone.
+// Strict increases between neighbors imply ordered cumulative offsets.
 pub proof fn lemma_cu_mono(cu: Seq<int>, nrows: int, a: int, b: int)
     requires
         cu.len() >= nrows + 1,
@@ -82,7 +72,7 @@ pub proof fn lemma_cu_mono(cu: Seq<int>, nrows: int, a: int, b: int)
     }
 }
 
-// Every in-range flat index lands in exactly one cu row.
+// Locate the row containing a flat index using cumulative offsets.
 pub proof fn lemma_cu_locate(cu: Seq<int>, nrows: int, q: int) -> (k: int)
     requires
         nrows >= 1,
@@ -145,14 +135,14 @@ pub open spec fn positions_from(start: nat, count: nat) -> Seq<int> {
     Seq::new(count, |i: int| start as int + i)
 }
 
-// Block-table slot: physical slot index for a logical position within a row.
+// Map a logical position to a physical cache slot through the block table.
 pub open spec fn block_table_slot(bt_row: Seq<BlockId>, pos: nat) -> nat
     recommends pos / BLOCK_SIZE_SPEC < bt_row.len(),
 {
     (bt_row[pos as int / BLOCK_SIZE_SPEC as int] * BLOCK_SIZE_SPEC + (pos % BLOCK_SIZE_SPEC)) as nat
 }
 
-// Two-level cache indexing.  Bounds predicate then value accessor.
+// Check the page and within-page offset before reading the cache.
 pub open spec fn slot_in_cache(cache: KVCacheLayerRepr, slot: nat) -> bool {
     slot / BLOCK_SIZE_SPEC < cache.len()
         && slot % BLOCK_SIZE_SPEC < cache[slot as int / BLOCK_SIZE_SPEC as int].len()

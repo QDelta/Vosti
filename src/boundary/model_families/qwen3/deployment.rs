@@ -1,4 +1,4 @@
-//! Qwen3 checkpoint identity and checked deployment assembly.
+//! Load a Qwen3 checkpoint and check its deployment for text inference.
 
 use crate::model_config::{DenseGeometry, FloatParameterBits, ModelArchitecture, ModelConfig};
 use crate::boundary::model_families::qwen3::config::Qwen3Config;

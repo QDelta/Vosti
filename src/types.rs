@@ -1,14 +1,13 @@
-//! Shared engine identities and compiled page constants.
+//! Identifiers and cache page sizes shared by the engine and proofs.
 
 use vstd::prelude::*;
 
 verus! {
 
-// Fixed implementation constraint, NOT a configurable page size. Python's
-// counterpart is PAGE_SIZE in kernels/triton_kernels/constants.py. Changing
-// both values is insufficient: review cache layouts, scheduler arithmetic/proofs,
-// and kernel specializations; regenerate certificates and deployment evidence,
-// then reverify and retest.
+// The engine and kernels share one fixed page size. The Python definition
+// is `PAGE_SIZE` in `kernels/triton_kernels/constants.py`. A change affects
+// cache layout, scheduler arithmetic, kernel specializations, proofs and
+// deployment bundles.
 #[verifier::inline]
 pub const BLOCK_SIZE: u64 = 64;
 
@@ -16,11 +15,8 @@ pub const BLOCK_SIZE: u64 = 64;
 #[verifier::inline]
 pub spec const BLOCK_SIZE_SPEC: nat = BLOCK_SIZE as nat;
 
-// Identity types.  `u64` so they're real at exec (a `Vec<RequestId>`
-// stores actual ids, a `HashMapWithView<BlockId, _>` is constructible).
-// In spec contexts u64 lifts to int the same way nat does, so most
-// arithmetic is unchanged; the difference is that operations preserve
-// nonnegativity by type construction rather than by predicate.
+// Use `u64` so executable vectors and maps can store these IDs directly.
+// In specifications they lift to nonnegative integers.
 pub type RequestId = u64;
 
 pub type TokenId = u64;

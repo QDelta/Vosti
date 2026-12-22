@@ -1,4 +1,4 @@
-//! Qwen3 checkpoint configuration and its fixed numerical identities.
+//! Qwen3 checkpoint configuration and fixed numerical parameters.
 
 use crate::model_config::{DenseGeometry, FloatParameterBits};
 use vstd::prelude::*;

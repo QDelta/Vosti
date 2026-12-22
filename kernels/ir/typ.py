@@ -993,12 +993,10 @@ def infer_types_for_proof(
     *,
     context: str = "proof input",
 ) -> Kernel:
-    """Infer types and reject unencoded shape hypotheses.
+    """Infer types and reject shape equations missing from the proof contract.
 
-    ``infer_types`` exposes symbolic-to-constant equations for callers that
-    intend to discharge them.  The current proof pipelines do not put those
-    equations in their contracts, so accepting one there would silently add an
-    assumption.  Keep that fail-closed rule in one shared entry point.
+    `infer_types` returns symbolic equations for the caller to discharge.
+    Accepting them here would add an unstated assumption.
     """
 
     typed, equations = infer_types(kernel, role_map)

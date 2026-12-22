@@ -1,22 +1,29 @@
-"""Fail early when the selected suite cannot run its local HTTP fixtures."""
+"""Only the specification tests need the compiler-resolved dependency graph."""
 
-import socket
+from pathlib import Path
 
 import pytest
 
 
-@pytest.fixture(scope="session", autouse=True)
-def check_test_capabilities(request):
-    if not any(item.get_closest_marker("loopback") for item in request.session.items):
-        return
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            probe.bind(("127.0.0.1", 0))
-            probe.listen(1)
-    except OSError as error:
-        pytest.exit(
-            "Selected tests require loopback TCP access, but socket setup failed: "
-            f"{error}. Run with local socket permission; this is an environment "
-            "failure, not a kernel-verification result.",
-            returncode=2,
-        )
+def pytest_addoption(parser):
+    parser.addoption("--engine-vir", type=Path, help="Reuse the whole-crate VIR from this proof run")
+
+
+@pytest.fixture(scope="session")
+def compiler_closure(pytestconfig):
+    from scripts.effort.dependencies import ROOT, compile_declarations, extract
+
+    vir = pytestconfig.getoption("--engine-vir")
+    declarations = compile_declarations() if vir is None else extract(vir, ROOT)
+
+    def closure(root):
+        pending = ["vosti_verus::" + root]
+        seen = {}
+        while pending:
+            name = pending.pop()
+            if name not in seen:
+                seen[name] = declarations[name]
+                pending.extend(seen[name]["references"])
+        return seen
+
+    return closure

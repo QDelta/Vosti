@@ -1,9 +1,8 @@
-"""Source-bound exact-effect evidence, separate from relational certificates.
+"""Bind exact-effect evidence to its source and typed annotation.
 
-Validation rederives the complete typed proof plan without calling a solver.
-The serialized formulas are an audit of that plan, not an alternative theorem
-language: consumers lower the source-parsed typed annotation. Solver receipts
-are trusted issuer evidence, not independently checkable or signed Z3 proofs.
+Validation reconstructs the proof plan without rerunning the solver.
+Consumers lower the parsed annotation. The stored formulas document the plan,
+and accepting a solver receipt requires trusting its issuer.
 """
 
 from dataclasses import dataclass, fields

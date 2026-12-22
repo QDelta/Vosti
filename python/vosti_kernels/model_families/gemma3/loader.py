@@ -1,9 +1,7 @@
-"""Text-only Gemma 3 checkpoint inspection and weight loading.
+"""Check the Gemma 3 text configuration and load its weights.
 
-This module deliberately does not configure or qualify the serving runtime.
-It resolves the Transformers text config, rejects unsupported model
-conventions, ignores multimodal weights by construction, and returns the exact
-ordered tensor role schema consumed by the Rust checkpoint boundary.
+The loader selects the text model's tensors and leaves multimodal weights
+out of the Rust engine. The runtime checks the deployment separately.
 """
 
 # @kernel-bridge-begin vosti_kernels::gemma3_checkpoint_loader

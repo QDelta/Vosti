@@ -1,9 +1,6 @@
-"""Convert one parsed relational proof goal into an EquivProofConfig.
+"""Build an EquivProofConfig from a parsed relational goal.
 
-This module bridges the annotation AST (from annotations.py) and the
-regional proof obligations. It builds Z3 environments and translates
-annotation expressions into IR Expr nodes (for regions) and Z3 formulas
-(for scalar constraints).
+Translate regions to IR expressions and scalar constraints to Z3 formulas.
 """
 
 from __future__ import annotations

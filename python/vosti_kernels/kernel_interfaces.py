@@ -1,8 +1,7 @@
-"""Admission of exact proof cases against the generated kernel interfaces.
+"""Check each deployment case against the interface used by Verus.
 
-This runs when validating a static deployment, never during token serving.
-It binds a separately qualified specialization to the interface used by Verus;
-proving a new specialization alone does not silently extend that interface.
+A new specialization must both pass verification and match an installed
+interface. These checks run before serving.
 """
 
 import hashlib

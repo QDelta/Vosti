@@ -130,7 +130,7 @@ def campaign(a):
                         del active[future]
                         results.append(future.result())
                 elif pending:
-                    print('WAIT: eligible GPUs occupied by external jobs; no benchmark launched',flush=True)
+                    print('WAIT: All selected GPUs are in use. Checking again in 30 seconds.',flush=True)
                     time.sleep(30)
         write_new(out/model/'summary.json',[r for r in results if r['model']==model])
         print('MODEL COMPLETE',model,flush=True)

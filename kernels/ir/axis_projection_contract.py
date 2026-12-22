@@ -1,11 +1,8 @@
-"""Normalize a proved regional theorem into a generic axis-projection contract.
+"""Express a proved region equality as a projection onto one axis.
 
-An axis-projection contract says that one axis of every projected input/output
-is reduced from an arbitrary full extent to a singleton, while other inputs
-are shared in full.  The normalizer contains no operation names or numerical
-semantics.  It rejects partial trailing regions and unclassified tensor
-parameters so consumers may soundly interpret a projected output region as a
-whole logical row.
+Each projected input or output shrinks to a singleton on that axis. All
+other inputs remain shared in full. Reject partial trailing regions and
+unclassified tensors so callers can treat the result as a whole logical row.
 """
 
 from __future__ import annotations

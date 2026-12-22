@@ -1,13 +1,8 @@
-"""Fail-closed coverage obligations for annotated output regions.
+"""Prove that the kernel writes every cell in the annotated output region.
 
-Regional equivalence only implies equality for cells that the kernel actually
-writes.  This module constructs concrete program-iterator witnesses for the
-rectangular tiling patterns accepted by the verifier.  The resulting formula
-is quantifier-free: its free point variables stand for an arbitrary selected
-output cell.
-
-Witness synthesis is deliberately incomplete.  If a tiling shape is outside
-the supported patterns, verification rejects it instead of assuming coverage.
+For an arbitrary cell in a rectangular tiling, construct a program and
+iteration that write it. The resulting formula is quantifier-free. Reject
+the goal if the tiling admits no witness this analysis can construct.
 """
 
 from collections.abc import Callable, Mapping, Sequence

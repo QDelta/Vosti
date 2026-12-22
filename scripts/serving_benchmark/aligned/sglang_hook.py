@@ -1,9 +1,8 @@
-"""Opt-in scheduler admission/timing hook; never changes installed SGLang files.
+"""Time prefill or 127 consecutive decode steps in SGLang.
 
-This adapter measures prefill or a continuous 127-step decode interval. It
-retains the normal scheduler, attention backend, overlap mode and CUDA graphs.
-No tensor copies, file IO or GPU synchronizations occur per layer. Two GPU
-synchronizations bound each isolated measured/warmup prefill interval.
+The hook runs in memory and keeps the scheduler, attention backend, overlap
+mode and CUDA graphs intact. Synchronize the GPU at interval boundaries.
+Avoid copies, file writes and synchronization inside each layer.
 """
 from __future__ import annotations
 

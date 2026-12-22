@@ -1,7 +1,13 @@
 """TCB integration tables use the shared inventory, not a family-specific list."""
 
+import pytest
+
 from scripts.audit.tcb import integration_source_groups
 from scripts.effort.account import ROOT, script_dependencies, source_inventory
+
+requires_git_index = pytest.mark.skipif(
+    not (ROOT / ".git").exists(), reason="Paper source accounting enumerates Git-tracked files",
+)
 
 
 def test_new_integration_helpers_are_counted_without_another_allowlist():
@@ -45,8 +51,13 @@ def test_script_import_closure_handles_package_imports_cycles_and_unused_names(t
     assert script_dependencies(tmp_path, files, ["scripts/entry.py"]) == files - {"scripts/unused.py"}
 
 
-def test_shared_inventory_includes_dynamically_loaded_family_policies():
-    inventory, _ = source_inventory(ROOT)
+@pytest.fixture(scope="module")
+def inventory():
+    return source_inventory(ROOT)[0]
+
+
+@requires_git_index
+def test_shared_inventory_includes_dynamically_loaded_family_policies(inventory):
     families = ROOT / "scripts/deployment/model_families"
     policies = {str(p.relative_to(ROOT)) for p in families.glob("*_scope.py")}
     assert policies
@@ -72,8 +83,8 @@ def test_script_import_closure_follows_nested_qualified_modules(tmp_path):
         sources.keys() - {"scripts/audit/unused.py"})
 
 
-def test_shared_verifier_and_its_generators_remain_in_the_accounted_closure():
-    inventory, _ = source_inventory(ROOT)
+@requires_git_index
+def test_shared_verifier_and_its_generators_remain_in_the_accounted_closure(inventory):
     assert {
         "scripts/verification/verify_kernel_contracts.py",
         "scripts/verification/verify_attention_interfaces.py",
@@ -84,6 +95,7 @@ def test_shared_verifier_and_its_generators_remain_in_the_accounted_closure():
     } <= inventory.keys()
 
 
+@requires_git_index
 def test_nested_effort_modules_remain_in_the_tcb_import_closure():
     from scripts.effort.account import tracked
     files = tracked(ROOT)

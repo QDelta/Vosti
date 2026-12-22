@@ -1,17 +1,9 @@
-"""Generic region-local exact-identity transitions.
+"""Find the conditions under which a loop iteration preserves its state.
 
-This module composes the existing per-position forward facts with the guarded
-backward dependency analysis.  It does not define another expression or
-statement IR: every proof record below points at regions and facts over the
-same typed kernel IR consumed by the structural verifier.
-
-The first supported numeric fact is deliberately narrow: a named Boolean
-tensor is universally false in a counterfactual execution.  If that makes the
-whole iteration preserve each carried state exactly, backward analysis then
-computes the smallest currently representable guarded region on which the
-actual execution must agree with that counterfactual.  The result is a
-conditional identity rule; a caller must separately prove the returned fact
-requirements.
+First assume a named Boolean tensor is false everywhere. If the forward
+analysis proves that each carried value stays bitwise unchanged, trace the
+dependencies backward to find where the assumption matters. The caller
+must then prove the returned facts on those regions in the actual execution.
 """
 
 from __future__ import annotations

@@ -1,11 +1,11 @@
-//! Explicit whole-execution determinism specification, starting at initialization.
+//! Whole-execution determinism, starting at initialization.
 //!
-//! Only the state representation is abstract. Requests and emitted records are
-//! data, not configurable projections. `Map` has finite domain in vstd.
-//! Logits use an opaque scalar representation. This specification adds no
-//! byte-encoding axiom or numerical interpretation at the runtime boundary.
-//! The concrete engine satisfaction theorem lives in `proof`; execution
-//! records and reference-run witnesses are connected by checked proofs.
+//! Only the state representation is abstract. Requests and emitted records
+//! use fixed types. The domain of a vstd `Map` is finite.
+//!
+//! Logits contain opaque scalars. The specification assumes no numerical
+//! interpretation or byte encoding. The engine proof in `proof` connects
+//! execution records to independent reference runs.
 
 pub use crate::boundary::sampler::SamplerState;
 pub use crate::boundary::scalar::Scalar;

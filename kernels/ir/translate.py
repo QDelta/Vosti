@@ -1,16 +1,10 @@
-"""
-Translate a restricted subset of Triton kernel source code into the verification IR.
+"""Translate the supported Triton subset into the typed verification IR.
 
-The "Verifiable Triton" subset requires:
-  - Tensor block access via tl.make_block_ptr + tl.load/tl.store
-  - Scalar pointer loads (e.g. tl.load(cu_seqlens + bi)) for index lookups
-  - tl.reshape only for removing/adding size-1 dimensions (maps to Squeeze/Unsqueeze)
-  - No tl.atomic_*, no inline PTX
-  - Scalar conditions become explicit IR branches; tensor conditions are rejected
+Use block pointers for tensor accesses and scalar pointer loads for index
+lookups. Reshapes may add or remove singleton dimensions. Branch conditions
+must be scalar. Atomics and inline PTX are unsupported.
 
-Usage:
-    from ir.translate import translate_kernel_source
-    kernel_ir = translate_kernel_source(open("triton_kernels/matmul.py").read(), "matmul_kernel")
+Run `example.py` from the kernels directory to inspect the matmul IR.
 """
 
 from __future__ import annotations
@@ -2940,16 +2934,10 @@ def translate_kernel_source(
     *,
     specialize: dict[str, bool] | None = None,
 ) -> Kernel:
-    """Translate a Triton kernel from Python source into the verification IR.
+    """Translate the named `@triton.jit` function in a Python source string.
 
-    Args:
-        source: Python source code containing the @triton.jit kernel.
-        kernel_name: Name of the kernel function to translate.
-        specialize: Optional dict mapping boolean constexpr parameter names to
-                    translation-time branch values.
-
-    Returns:
-        An ir.Kernel instance.
+    Use `specialize` to fix Boolean constexpr parameters before translating
+    branches. Return the typed `ir.Kernel`.
     """
     # This public entry point is the proof front end.  Validation must not be a
     # caller convention: every analysis pass should fail before translation if

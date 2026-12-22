@@ -1,4 +1,4 @@
-"""Llama 3 binding for the generic deployment qualification workflow."""
+"""Validate Llama 3 deployments with the shared bundle checks."""
 
 from functools import partial
 

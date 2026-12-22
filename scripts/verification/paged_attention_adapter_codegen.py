@@ -1,9 +1,8 @@
-"""Checked paged-layout consumers of the general raw Verus contract generator.
+"""Generate proofs that map paged attention to the raw kernel contracts.
 
-The raw renderer owns every imported theorem and analyzer predicate. This
-consumer supplies representation proofs shared by full/SWA attention, without
-model-family or kernel-name dispatch. Its output must be checked by Verus before
-use; successful rendering is not itself evidence that an adapter is proved.
+Full and sliding-window attention share the representation proofs. The raw
+renderer supplies the imported theorems and analyzer predicates. Run Verus
+on the generated code to check the proofs.
 """
 
 from dataclasses import dataclass, fields

@@ -1,4 +1,4 @@
-"""Instrument the pinned upstream agent; no model/engine implementation changes."""
+"""Record requests and tool actions from the pinned mini-swe-agent release."""
 from __future__ import annotations
 
 import json

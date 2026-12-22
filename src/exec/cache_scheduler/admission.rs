@@ -604,21 +604,12 @@ impl CacheScheduler {
         }
     }
 
-    // Allocator: prefill path.  Reserve a residency for `rid` covering its
-    // prompt-token prefix.  Two-phase body:
-    //   Phase 1: pop `blocks_needed` vacant ids from the intrusive queue.
-    //            The precheck makes this infallible and removes the old
-    //            `0..num_blocks` allocator scan.
-    //   Phase 2: if Phase 1 found enough, populate `BlockEntry`s,
-    //            build `slot_mapping`, insert `RequestResidency`,
-    //            decrement `free_blocks`.
-    // This primitive is the fully fresh allocation path.  The planner normally
-    // enters through `allocate_prefill_with_reuse`, which delegates here for
-    // the uncached suffix (or the whole prompt when no prefix matches).
+    // Reserve fresh pages for `rid`. After checking capacity, pop vacant
+    // IDs from the queue, fill each `BlockEntry` and build the slot mapping.
+    // Then install the residency and update `free_blocks`.
     //
-    // Proof side is now fully local (no method-level `external_body` and no
-    // local admits): cs_valid, slot-address facts, token placement, block
-    // cardinality, and refcount preservation are discharged.
+    // `allocate_prefill_with_reuse` calls this for the uncached suffix or
+    // for the whole prompt when no prefix matches.
     #[verifier::spinoff_prover]
     #[verifier::rlimit(200)]
     pub fn allocate_prefill(
@@ -650,11 +641,9 @@ impl CacheScheduler {
                 == old(self).request_residency@.dom().insert(rid),
             admitted ==> prompt_tokens@.len() > 0,
             admitted ==> allocate_prefill_success(old(self), final(self), rid, prompt_tokens@),
-            // Prefix caching (2026-08-06): allocation never touches the hash
-            // registry, the freshly written blocks carry the prompt
-            // (exported so `publish_full_prefix_pages` can be called next), and
-            // pre-existing blocks are preserved verbatim (exported so the
-            // reuse composition can keep the matched prefix's facts).
+            // Fresh allocation preserves the hash index and existing pages.
+            // The token placement fact lets the caller publish complete pages
+            // and combine them with the matched prefix.
             final(self).hash_to_block@ == old(self).hash_to_block@,
             admitted ==> token_placement_prefix(final(self).blocks@,
                 final(self).request_residency@[rid].block_ids@, prompt_tokens@,

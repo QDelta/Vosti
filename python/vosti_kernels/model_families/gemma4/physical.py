@@ -1,4 +1,4 @@
-"""Gemma-4 dense text weight bindings and heterogeneous full-retention KV caches."""
+"""Check Gemma 4 weights and allocate KV caches with per-layer head sizes."""
 
 from typing import Any
 

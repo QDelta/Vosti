@@ -1,9 +1,8 @@
-"""Re-read report evidence and emit an explicitly partial or complete table.
+"""Check saved report data and label the resulting table as partial or complete.
 
-This independently checks selected-row bytes, identities, coverage and recorded
-telemetry hashes. Scheduling/cache witnesses remain the runner's witnesses;
-this numerical/artifact audit is not an independent proof of their semantics.
-It never writes to the campaign or changes worker state.
+Recheck selected logit rows byte for byte, request identities, coverage
+and telemetry hashes. Schedule and cache observations come from the runner.
+The audit leaves the campaign files and workers untouched.
 """
 import argparse
 import ast

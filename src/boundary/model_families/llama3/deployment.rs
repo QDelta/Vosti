@@ -1,4 +1,4 @@
-//! Llama 3 checkpoint identity and checked deployment assembly.
+//! Load a Llama 3 checkpoint and check its deployment for text inference.
 
 use crate::model_config::{DenseGeometry, FloatParameterBits, ModelArchitecture, ModelConfig};
 use crate::boundary::model_families::llama3::config::Llama3Config;

@@ -1,8 +1,7 @@
-// Architecture-neutral OpenAI-compatible HTTP wrapper for the verified Engine.
-//
-// HTTP, JSON, tokenizer, and streaming behavior are ordinary executable
-// boundary code. Model execution remains behind Engine::try_add_request and
-// Engine::step, with one sealed model/runtime tuple for the process lifetime.
+// OpenAI-compatible HTTP server for one model and sealed runtime.
+// HTTP, JSON, tokenization and streaming lie outside the engine proof.
+// The server submits requests to `Engine::try_add_request` and advances
+// inference with `Engine::step`.
 
 use std::collections::HashMap;
 use std::convert::Infallible;

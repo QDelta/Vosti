@@ -380,18 +380,14 @@ impl CacheScheduler {
         (out, debt)
     }
 
-    // Plan the next step. One verified unified path: the running prefix
-    // contributes decode rows (q_len 1, k_len = history), then waiting
-    // requests are admitted into the same cu-partitioned batch as final or
-    // KV-only prefill chunks. Cached prefix tokens count toward k_len but not
-    // the query budget; non-final fresh suffixes are page-aligned. Admission
-    // stops when the remaining query budget cannot fit a valid next chunk.
-    // Each candidate is popped from `waiting` BEFORE allocating
-    // (re-queued on budget/allocation failure), so `allocate_prefill`'s
-    // queue-absence preconditions hold; on success the rid moves to
-    // `running`.  Downstream (kernels, witnesses, coherence discharge) is
-    // already per-request via the cu partition and `pw_is_decode`, so
-    // mixed plans need no proof changes outside this function.
+    // Plan decode rows first, then spend the remaining query budget on
+    // waiting requests. Each decode row adds one query. Prefill adds only
+    // the uncached suffix of the current chunk. Nonfinal chunks end at
+    // page boundaries and write KV without emitting a token.
+    //
+    // Remove a candidate from `waiting` before allocating its pages.
+    // Requeue it if the next chunk cannot fit. The cumulative lengths
+    // and `pw_is_decode` describe each request within the mixed batch.
     #[verifier::spinoff_prover]
     #[verifier::rlimit(400)]
     pub fn plan(
@@ -656,9 +652,8 @@ impl CacheScheduler {
                 old(self), scheduled_ids@, cu_k_values@, sample_mask@,
             );
         }
-        // The current-step exclusion set remains empty: newly admitted hashes
-        // are published only after this loop, so every candidate visible here
-        // was already reusable at plan entry.
+        // The planner publishes new hashes after the loop. Every visible
+        // candidate was already reusable at entry, so no hashes need exclusion.
         let step_hashes: Vec<u64> = Vec::new();
         proof {
             assert(step_hashes@ =~= Seq::<u64>::empty());
@@ -749,8 +744,8 @@ impl CacheScheduler {
                             && self.blocks@[t].hash_value
                                 == old(self).blocks@[t].hash_value
                     },
-                // ...and admitted rows' suffix pages stay exclusively owned
-                // (their nonzero hashes sit in the exclusion list).
+                // Unpublished suffix pages keep a single owner throughout
+                // the admission loop.
                 forall|k: int| decode_count as int <= k < scheduled_ids@.len()
                     ==> #[trigger] admitted_pages_exclusive_at(self,
                         scheduled_ids@, step_hashes@, k),
@@ -1221,9 +1216,8 @@ impl CacheScheduler {
                             }
                             assert(self.request_residency@[rid].block_ids@.len() as int
                                 == blocks_needed_for(state.prompt_tokens@.len() as nat) as int);
-                            // The FRESH tail is untargeted by the hash registry
-                            // (its targets predate allocation; reused prefix
-                            // blocks are of course registered).
+                            // Allocation leaves the index unchanged. No existing
+                            // entry points to a freshly allocated suffix page.
                             assert(self.hash_to_block@ == pre_alloc.hash_to_block@);
                             assert forall|h: u64|
                                 #[trigger] self.hash_to_block@.contains_key(h)
@@ -2284,8 +2278,7 @@ impl CacheScheduler {
                                 if r == rid {
                                     let idsr = self.request_residency@[rid].block_ids@;
                                     let lastb = idsr[idsr.len() - 1];
-                                    // Tail is a FRESH suffix block: suffix
-                                    // needs at least one block.
+                                    // The suffix contains at least one token, so the tail is fresh.
                                     assert(idsr.len() == c_g
                                         + blocks_needed_for((n_g - c_g
                                             * (BLOCK_SIZE_SPEC as int)) as nat) as int);

@@ -1,42 +1,38 @@
 # Scripts
 
-Run commands from the repository root. The root Makefile is the public entry
-point; `project.py` orchestrates its checks. See [setup](../docs/setup.md) for the
-command catalog, preparation, launch, and regeneration procedures.
+Run commands from the repository root. For a focused test, use
+`make test SUITE=rust` for engine changes or `make test SUITE=runtime`
+for loaders, launch plans and runtime code. See [setup](../docs/setup.md#cpu-side-checks)
+for the other suites.
 
-## Tool ownership
+## Experiments
 
-| Path | Responsibility |
+| Guide | What it measures |
 | --- | --- |
-| `project.py` | Sequential verification, tests, diagnostics, and audit gates |
-| `prepare_deployment.py`, `launch.py` | Stable model preparation and engine/server entry points |
-| `deployment/` | Shared qualification pipeline and family candidate builders |
-| `verification/` | Kernel-to-engine contract generation, verification, and Rust templates |
-| `verification/diagnostics/` | Independent logical checks |
-| `audit/` | Architecture/trust checks and generated claims/TCB inventories |
-| `checks/` | Empirical model, KV-store, and reference checks |
-| `common/` | Shared tokenization, model discovery, process/GPU monitoring, telemetry, and timing |
-| [effort/](effort/README.md) | Source classification, dependency extraction, and accounting |
+| [Determinism](determinism_tests/README.md) | Exact logit agreement across executions of one engine |
+| [Serving](serving_benchmark/README.md) | Client latency and throughput for ShareGPT and synthetic sessions |
+| [Controlled phases](serving_benchmark/aligned/README.md) | Engine prefill and decode throughput at fixed batch sizes and cached lengths |
+| [Agent](agent_benchmark/README.md) | Task outcomes and runtime on SWE-bench |
+| [Source counts](effort/README.md) | Implementation, specification and proof lines |
 
-For attention, start with the [launch and proof map](../docs/kernel-contracts.md#attention).
-The Rust templates live under `verification/templates/attention/`. Edit the
-templates and regenerate the catalog through `verify_kernel_contracts.py`.
-The generated Rust and JSON receipts are checked together.
+Keep workloads, plans, logs and reports with the run that produced them.
+[ShareGPT preparation](serving_benchmark/workloads/sharegpt.py) reads the
+dataset. Synthetic sessions use the shared tokenizer directly.
 
-Kernel analysis and tuning live in [`kernels/`](../kernels/README.md).
-Tuning produces measurements; a selected configuration must still pass
-verification and deployment checks.
+## Implementation
 
-## Experiment suites
-
-| Suite | Purpose |
+| Path | Purpose |
 | --- | --- |
-| [Determinism](determinism_tests/README.md) | Raw-logit comparisons under execution variations |
-| [Serving](serving_benchmark/README.md) | ShareGPT and synthetic multi-session replay over HTTP |
-| [Aligned phases](serving_benchmark/aligned/README.md) | Controlled, synchronized engine-batch timings |
-| [Agent](agent_benchmark/README.md) | Task-driven agent performance and outcome evaluation |
+| [`project.py`](project.py) | Run proofs, tests, diagnostics and audits |
+| [`prepare_deployment.py`](prepare_deployment.py) and [`deployment/`](deployment/) | Select model-specific kernel cases, check them and seal a bundle |
+| [`launch.py`](launch.py) | Start a model example or HTTP server |
+| [`verification/`](verification/) | Generate and check Verus contracts and adapters |
+| [`verification/diagnostics/`](verification/diagnostics/) | Run independent logical checks |
+| [`audit/`](audit/) | Check architecture and trust assumptions and generate inventories |
+| [`checks/`](checks/) | Test model execution, KV writes and reference agreement |
+| [`common/`](common/) | Share model discovery, tokenization, timers and monitoring |
 
-ShareGPT preparation lives in `serving_benchmark/workloads/sharegpt.py`;
-synthetic multi-turn preparation uses the common tokenizer directly. Keep
-run-specific plans, outputs, and reports with their run artifacts outside the
-source tree.
+For [attention changes](../docs/kernel-contracts.md#attention), edit the
+[Rust templates](verification/templates/attention/) and run `make generate`.
+Review the generated Rust and JSON receipts together. The
+[kernel guide](../kernels/README.md) covers analysis and offline tuning.

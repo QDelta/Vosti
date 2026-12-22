@@ -1,4 +1,6 @@
-"""Full-logit chunk and prefix-reuse relations at long/window-boundary lengths."""
+"""Compare full logits across chunking and prefix reuse at long contexts
+and near the sliding-window boundary.
+"""
 from __future__ import annotations
 
 import argparse

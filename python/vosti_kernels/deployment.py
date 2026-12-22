@@ -1,8 +1,8 @@
-"""Architecture-neutral qualification schema for model runtimes.
+"""Validate deployment bundles for all model families.
 
-Family modules supply an exact immutable scope plus profile/config resolvers.
-This module validates source/proof inventory, static launch plans, backend
-reports, seals, and runtime binding without importing any model family.
+Each family defines its scope and resolves checkpoint configurations to
+profiles. The shared checks cover sources, proofs, launch plans, backend
+results, bundle digests and runtime bindings.
 """
 
 from __future__ import annotations
@@ -150,7 +150,7 @@ def scope_sha256(architecture: DeploymentArchitecture) -> str:
 
 
 def source_provenance(root: str | Path) -> dict:
-    """Best-effort base revision, not an attestation of the working files."""
+    """Record HEAD when available. This revision can omit local edits."""
     try:
         revision = subprocess.run(
             ["git", "-C", str(Path(root).resolve()), "rev-parse", "HEAD"],
@@ -164,7 +164,7 @@ def source_provenance(root: str | Path) -> dict:
 
 
 def candidate_digest(candidate: dict) -> str:
-    """Identity of qualification inputs, excluding informational provenance."""
+    """Hash the qualification inputs, excluding the base revision and digest field."""
     return digest({key: value for key, value in candidate.items()
                    if key not in {"candidate_sha256", "provenance"}})
 

@@ -1,4 +1,4 @@
-"""Shared source/origin checks for a deployment's exact kernel module catalog."""
+"""Check where each kernel module came from and which source it loaded."""
 
 import hashlib
 import importlib

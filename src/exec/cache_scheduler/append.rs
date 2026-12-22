@@ -947,12 +947,9 @@ impl CacheScheduler {
         Some(bid)
     }
 
-    // Append one generated token to a resident request's cache metadata.
-    //
-    // Executable shape mirrors Dafny `AppendToken`: append into the current
-    // tail block when it has capacity, otherwise allocate a fresh tail block,
-    // then set decode slot_mapping to the singleton physical slot for the
-    // newly appended token.
+    // Append the generated token to the current tail, allocating a page
+    // if the tail is full. The next decode writes to the single physical
+    // slot of this token.
     pub fn append_token(&mut self, rid: RequestId, token: TokenId)
         requires
             cs_valid(old(self)),

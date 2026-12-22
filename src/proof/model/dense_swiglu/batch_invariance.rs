@@ -1,21 +1,12 @@
-//! Family-neutral dense-kernel projection and batch-invariance lemmas.
+//! Batch invariance for dense SwiGLU decoders.
 //!
-// Per-kernel batch-invariance lemmas + repr-level decomposition lemmas.
-// Mirrors the earlier Dafny batch-invariance proof structure.
-//
-// All lemmas here operate on repr types only — no `Tensor`/perm params.
-// Every body in this module is checked (zero `admit()`). Row-local facts follow
-// from structural configuration-free `*_repr` definitions. Per-launch
-// ContractIR certificates are offline deployment evidence and do not occur in
-// these engine proofs.
-// Attention uses the generated canonical raw row operation. Its batch and
-// causal projections below follow from checked shared representation lemmas;
-// the runtime binding consumes the exact raw kernel theorems and conditions.
-//
-// Each batch-invariance theorem states: for batch index `i`, the i-th element
-// of the batched output equals the output of running the kernel on a
-// singleton input drawn from element `i`.  This is the kernel-level fact
-// that the engine-vs-machine refinement leans on.
+//! Row `i` of a batched output equals the output for that request alone.
+//! These lemmas work on tensor representations. The engine proof uses
+//! them to compare one batch with independent request machines.
+//!
+//! Row-local operations use their `*_repr` definitions. Attention uses
+//! the canonical row operation and the batch and causal projections
+//! from its checked adapter. Deployment binds the concrete launches.
 
 use crate::model_config::{AttentionKind, FloatParameterBits};
 #[cfg(verus_only)]
@@ -1098,19 +1089,9 @@ pub proof fn paged_attention_singleton_prefix_invariance(
     assert(out_full.subrange(0, prefix_len as int) =~= out_prefix);
 }
 
-// ---------------------------------------------------------------------------
-// Derived (provable) lemmas — these have actual bodies, not `admit()`.
-// ---------------------------------------------------------------------------
-
-// `store_kv_cache_repr_preserves_unwritten_slots` lives in `tensor_runtime`
-// (same module as `store_kv_cache_repr`'s `closed spec fn` definition) so
-// the proof can `reveal` the body.  Re-exported here as `RT::...`.
-
-// PagedAttention physical relocation: singleton-form output depends only
-// on the logical K/V values at positions 0..k_len via the block table.
-// Two (cache, block_table) pairs producing the same K/V at every logical
-// position give identical outputs.  Proved by per-row PagedAttentionSingletonEquivalence
-// + sequence extensionality.
+// A different physical page layout gives the same attention output if
+// every logical position in the two caches has the same key and value.
+// Prove this for a single request by comparing the outputs row by row.
 pub proof fn paged_attention_physical_relocation(
     qr: Tensor2D,
     k_cache_a: KVCacheLayerRepr, v_cache_a: KVCacheLayerRepr,

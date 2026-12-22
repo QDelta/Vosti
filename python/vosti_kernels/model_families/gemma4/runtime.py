@@ -1,7 +1,7 @@
-"""Gemma-4 dense text primitives on the common sealed runtime capability.
+"""Bind Gemma 4 text primitives to a qualified deployment.
 
-Rust composition and admission are separate; this module has no full forward
-and never independently declares the family engine-reachable.
+Rust composes the forward pass. The runtime fixes the kernel choices for
+each layer and retains the full KV prefix even for sliding-window layers.
 """
 
 from types import MappingProxyType

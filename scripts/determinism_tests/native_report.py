@@ -1,7 +1,6 @@
-"""Native report preparation, qualified-checkpoint runs, and adapter smoke checks.
+"""Prepare or run the determinism report for qualified Vosti checkpoints.
 
-All subcommands retain raw evidence and require qualified native execution.
-A smoke check never substitutes for the full four-relation report.
+Use the smoke test to check the worker before running all four relations.
 """
 import argparse
 import hashlib

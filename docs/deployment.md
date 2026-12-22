@@ -1,269 +1,196 @@
-# Deployment-time kernel qualification
+# Deployment and kernel qualification
 
-Serving uses two phases:
+Before serving, Vosti selects a kernel plan for one checkpoint configuration
+and tests it on the target GPU. Startup checks the resulting **deployment
+bundle** against the actual model and environment. The engine keeps that
+plan for its lifetime.
 
-1. preparation selects kernel configurations, verifies their contracts, and
-   tests the backend on the target GPU;
-2. startup checks the resulting bundle and fixes those configurations for
-   the lifetime of the engine.
+## Prepare a sealed bundle
 
-## Phase 1: prepare a sealed bundle
+Use the [preparation command](setup.md#cuda-deployment-and-model-checks)
+with a supported checkpoint and a new or empty output directory. The
+preparation tool reads `config.json` and observes the visible GPUs, driver,
+PyTorch, Triton and CUDA versions.
 
-All families use the same deployment compiler. See
-[setup](setup.md#cuda-deployment-and-model-checks) for preparation and launch commands.
+1. **Select the profile.** Match the entire resolved configuration and check
+   the kernel and support files named by the family scope.
+2. **Derive the launches.** For each call site, record the wrapper, static
+   lookup key, specialization, tile sizes, warp count and pipeline stages.
+3. **Verify each distinct case.** Run the kernel verifier in the preparation
+   process for each combination of source, kernel and specialization.
+   Check batch invariance, selected-row equivalence or exact writes as
+   required by the interface.
+4. **Probe the backend.** Bind each launch to its proof case. Export the
+   assumptions the analyzer used and test each distinct requirement in
+   every applicable execution context.
+5. **Seal the plan.** Require complete passing probe coverage and an unchanged
+   environment. Bind the candidate, report, model configuration, sources,
+   environment and launches into one deployment identity.
 
-The model directory supplies the configuration. The compiler observes hardware,
-Torch/Triton/CUDA, driver, and visible-device facts directly. The output
-directory must be new or empty.
-
-The compiler:
-
-1. resolves `config.json` and requires exact equality with a supported family
-   profile;
-2. checks the exact kernel and runtime-support source files declared by the
-   family scope, without consulting Git or unrelated working files;
-3. derives the complete model-reachable launch inventory, including wrapper,
-   call sites, static keys, specialization, block configuration, warps, and
-   stages;
-4. runs the installed kernel verifier in-process for every distinct selected
-   `(source, kernel, specialization)` case, including the batch goal and
-   selected-row and exact-effect goals where required by the engine interface;
-5. binds every launch to the resulting exact proof case and exports the backend
-   assumptions used by the qualified relational analysis;
-6. writes `deployment-candidate.json`, then runs one GPU probe for every
-   distinct required obligation and applicable
-   sealed execution context;
-7. requires exact passing coverage and an unchanged observed environment; and
-8. seals the candidate, report, model configuration, sources, environment, and
-   static launch inventory into one deployment identity.
-
-Preparation verifies only the selected specializations. `make verify-kernels`
-checks the full family inventory, and `make check` also runs CPU regressions.
-The generated interface and its Verus adapters are described in
-[kernel contracts](kernel-contracts.md).
-
-Batch size, token count, query length, and KV length are not static launch
-selection keys. Matmul selection uses model/call-site `(N, K)` while `M` remains
-the runtime token axis. The KV page size is a compiled engine constant, not a user-configurable deployment option.
+Preparation verifies the selected profile. `make verify-kernels` checks the
+union of all family inventories and compares the generated interfaces with
+the checked-in files. See [kernel contracts](kernel-contracts.md).
 
 ## Bundle contents
 
-The output directory contains:
-
-| File | Meaning |
+| File | Contents |
 | --- | --- |
-| `deployment-candidate.json` | Model configuration, sources, environment, kernel proofs, required probes, and proposed launches |
-| `backend-qualification-report.json` | Exact empirical probe results for the candidate |
-| `deployment.json` | Static plan sealed after all required probes pass; startup must still bind it to the loaded model |
+| `deployment-candidate.json` | Configuration, sources, environment, proof cases, required probes and proposed launches |
+| `backend-qualification-report.json` | Probe results for this candidate |
+| `deployment.json` | Final plan and deployment digest |
 
-The candidate, report, and deployment schemas are version 5; backend requirements
-use version 2. Unknown or older schemas are rejected.
+All three records use schema version 5. Backend requirements use version 2.
+Startup rejects other versions. The optional `provenance.base_revision`
+records a Git revision for reference. It has no effect on compatibility
+or the deployment digest.
 
-The optional `provenance.base_revision` records the Git revision for reference.
-It does not affect bundle compatibility or deployment identity.
+The SHA-256 digest supplies the 256-bit `KernelPlanId` used by the
+[determinism theorem](verification.md#the-claim). The theorem compares
+executions with the same semantic model and plan.
 
-The deployment SHA-256 is the formal `KernelPlanId` source. It identifies a
-determinism domain; it is not a claim that another legal plan, compiler build,
-or hardware environment is equivalent.
+## Bind the runtime at startup
 
-## Phase 2: bind a runtime
-
-Serving receives the directory through `VOSTI_DEPLOYMENT_BUNDLE`:
+Set `MODEL_PATH` to the checkpoint and `VOSTI_DEPLOYMENT_BUNDLE` to the
+directory containing all three records. For example, after choosing an idle
+GPU and preparing a Qwen3 bundle, run the following from the repository root.
 
 ~~~bash
+CUDA_VISIBLE_DEVICES=3 CUDA_DEVICE=cuda:0 MODEL_PATH=/path/to/model \
 VOSTI_DEPLOYMENT_BUNDLE=/path/to/deployment-bundle \
   uv run --locked python scripts/launch.py --kind engine --family qwen3
-
-VOSTI_DEPLOYMENT_BUNDLE=/path/to/deployment-bundle \
-  uv run --locked python scripts/launch.py --kind engine --family gemma3
-
-VOSTI_DEPLOYMENT_BUNDLE=/path/to/deployment-bundle \
-  uv run --locked python scripts/launch.py --kind engine --family gemma4
-
-VOSTI_DEPLOYMENT_BUNDLE=/path/to/deployment-bundle \
-  uv run --locked python scripts/launch.py --kind engine --family llama3
 ~~~
 
-At startup the family runtime:
+Use `gemma3`, `gemma4` or `llama3` with the corresponding checkpoint and
+bundle. Physical GPU 3 appears as `cuda:0` in this example.
 
-1. reloads all three records and reconstructs the seal exactly;
-2. rechecks the complete resolved model config and its digest;
-3. rechecks the deployment scope, imported kernel origins and source digests,
-   and the observed environment; no repository commit or clean-tree check runs;
-4. independently rederives the profile's complete launch inventory and rejects
-   missing, extra, duplicate, or changed launches;
-5. constructs an immutable launch lookup inside one explicit family runtime
-   object; and
-6. exposes the sealed deployment identity to the checked Rust assembly path.
+Startup reconstructs the seal and checks the resolved configuration,
+`config.json` digest, source paths of the imported modules, source digests,
+scope and observed environment. It derives the expected launches again and
+rejects missing, extra, duplicate or changed entries. A missing or malformed
+bundle also stops startup.
 
-There is no process-global model or kernel-plan selection. Every primitive that
-needs launch configuration receives the explicit capability stored in its
-Engine. Independent Engines may therefore retain different qualified runtime
-objects in one process without changing one another.
+The loader checks weight roles. The Rust binder associates the weights
+with tracked permissions. The checked assembler establishes
+`model_execution_valid` for those weights, permissions, runtime and
+`BackendQualified` plan before `Engine::init`. The engine checks runtime
+identity again at the forward boundary.
 
-The family checkpoint loader and Rust permission binder then validate physical
-roles and project the semantic model. The common checked deployment assembler
-combines matching weights, permissions, runtime architecture, and the
-`BackendQualified` plan into `model_execution_valid`. Only that checked result
-may enter `Engine::init`. The runtime identity is revalidated at model-forward
-boundaries.
-
-Startup fails if the bundle is missing, malformed, incomplete, or does not
-match the model configuration, environment, or bound sources.
-No environment variable may select an alternate configured implementation
-after the runtime object is constructed.
+Each engine holds its own runtime object and immutable launch map. Engines
+in the same process may use different qualified plans. Once a runtime exists,
+environment variables cannot change its implementation.
 
 ### Reusing a bundle
 
-A bundle can be copied to another machine if startup's checks still pass:
-
-| Change | Reuse the bundle? |
+| Change | Can the same bundle be used? |
 | --- | --- |
-| Another physical GPU with the same recorded properties and software | Yes; GPU UUIDs are not checked |
-| Different GPU model or memory capacity | No; prepare a new bundle on that GPU |
-| Different weights with identical configuration and a supported weight layout | Yes; the bundle does not hash weight values |
-| Same tensor shapes but different model configuration | No; shapes alone do not determine compatibility |
-| Changed Torch, Triton, CUDA runtime, or driver version | No; prepare a new bundle |
-| Moved checkout or documentation-only edits | Yes, if all bound sources are unchanged |
+| Another GPU with the same recorded properties and software | Yes. Startup does not compare GPU UUIDs. |
+| Different GPU model, compute capability or memory capacity | No. Prepare a new bundle. |
+| Different weights with identical configuration and a supported layout | Yes. The bundle does not hash weight values. |
+| Changed `config.json`, even with identical tensor shapes | No. Both the file digest and the resolved configuration must match. |
+| Changed PyTorch, Triton, CUDA runtime or driver version | No. Prepare a new bundle. |
+| Moved checkout or documentation edits | Yes, provided all bound sources and contracts still match. |
 
-The GPU check compares the name, compute capability, and memory capacity of
-every visible device, including the number and order of devices. The software
-check compares the recorded Torch, Triton, CUDA runtime, and driver versions.
-Model checks compare both the resolved configuration and the hash of
-`config.json`, so even an otherwise harmless config-file edit requires
-preparation again. Kernel/support sources, contracts, and launch configurations
-must also match. Git history and filesystem location need not match.
+The check covers the number and order of visible devices and each device's
+name, compute capability and total memory. A deployment requires the same
+model of GPU and compute capability across all visible devices. Keep the
+same device visibility for preparation and startup. Neither needs a clean
+Git checkout.
 
-For a fine-tuned checkpoint, run the model-level device checks below even if
-the bundle is reusable. The bundle checks configuration compatibility; it
-does not establish numerical behavior for new weights. Determinism compares
-runs with the same weights, not the original and fine-tuned models.
-
-For a new GPU or model configuration, preparation is the starting point,
-not a guarantee of support. It rejects unsupported profiles and failed kernel
-or backend checks. Enough GPU memory is also required. See [models](models.md)
-for adding a profile.
-
-Bundle reuse does not replace framework verification or the checks that the
-built framework corresponds to its verified sources.
+With fine-tuned weights, repeat the device checks below. Reusing a compatible
+bundle says nothing about agreement between the original and fine-tuned
+weights. You still need a verified framework build, a supported
+[profile](models.md) and enough GPU memory for the model and its cache.
 
 ### Model-level device checks
 
-`make test-gpu FAMILY=<family>` runs four empirical checks after deployment
-qualification:
+[`make test-gpu FAMILY=<family>`](setup.md#cuda-deployment-and-model-checks)
+runs four checks in sequence.
 
-1. the KV-store check validates written rows, preservation of unwritten rows,
-   cache identities, and batched/singleton agreement;
-2. the Engine smoke check exercises checked assembly and multi-step serving;
-3. the Transformers reference check captures the Engine's complete selected
-   float32 vocabulary rows at the sampling boundary, validates their sources
-   and digests, and requires both the same token sequence and bounded numerical
-   differences. Its optional K/V mode also observes every model-layer cache
-   scatter, requires each stored row to equal its pre-scatter Engine input
-   byte-for-byte, and compares those rows with Transformers intermediates; and
-4. causal-confinement checks test the attention boundary independently.
+| Check | What it exercises |
+| --- | --- |
+| KV store | Written and untouched rows, cache identity and agreement between batched and single-request runs |
+| Engine | Model assembly and several serving steps |
+| Transformers reference | Token agreement and bounded error for complete float32 vocabulary rows at the sampling boundary |
+| Causal confinement | Whether changes outside the visible prefix affect attention output |
 
-The reference checker defaults to a minimum top-logit margin of `1.0` and a
-maximum absolute logit error of `1.0`. All threshold overrides must be finite
-and nonnegative. With `--output`, it requires a clean checkout and matching
-deployment, records checkpoint hashes, checks that the files do not change
-during the run, and writes a report outside the checkout.
+The reference checker defaults to a minimum gap of `1.0` between the two
+highest Transformers logits and a maximum absolute logit error of `1.0`. Thresholds must be
+finite and nonnegative. With `--check-kv` it also observes each layer's
+cache scatter. It requires a byte-for-byte match between each stored row
+and its input, then compares the row with the corresponding Transformers
+values. The default maximum absolute KV error is `1.0`.
 
-The default prompt and `--prompt` use raw completion text. To test a single
-user turn, `--chat-prompt` renders the checkpoint's chat template with the
-generation prompt and encodes it without adding another set of special
-tokens. Both systems receive the same token IDs. With the checkpoint and
-bundle configured as in [setup](setup.md), run for example
+The default prompt and `--prompt` are raw completion text. `--chat-prompt`
+renders one user turn with the checkpoint's chat template and generation
+prompt. It encodes the result without adding special tokens a second time.
+Both systems receive identical token IDs. To try a Gemma 4 chat input,
+select an idle GPU and use the matching checkpoint and bundle.
 
 ```sh
-uv run --locked python scripts/checks/reference.py gemma4 \
-  --chat-prompt 'What is the capital of France? Answer with the city name only.'
+CUDA_VISIBLE_DEVICES=3 CUDA_DEVICE=cuda:0 MODEL_PATH=/path/to/model \
+VOSTI_DEPLOYMENT_BUNDLE=/path/to/new-bundle \
+  uv run --locked python scripts/checks/reference.py gemma4 \
+    --chat-prompt 'What is the capital of France? Answer with the city name only.'
 ```
 
-**Gemma 4 12B** uses the Unified checkpoint format. For text-only comparison,
-the locked Transformers 5.8 loader omits the unused audio and vision towers
-and checks that all decoder weights load. On this checkpoint the default
-raw completion can exceed the logit error limit even when the greedy token
-agrees. The chat check uses a different input and should be reported
-separately. Neither test establishes bitwise determinism.
+**Gemma 4 12B.** For text-only comparison of this Unified checkpoint, the
+locked Transformers 5.8 loader omits the audio and vision towers and checks
+that all decoder weights load. The default raw prompt can exceed the logit
+error limit even when the greedy token agrees. Report chat and raw results
+separately because the inputs differ. Neither comparison proves bitwise
+determinism.
 
-`scripts/checks/reference_suite.py` compares retained logit rows from a complete,
-passing strict Vosti determinism suite with Transformers. It rechecks the suite's
-inputs, results, and cache-reuse evidence before making the comparison.
-Neither reference check supplies assumptions to the Verus proof.
+To save evidence, pass a new file outside the checkout to `--output`. This
+option requires a clean checkout and matching deployment. The checker hashes
+checkpoint files and checks for changes during the run.
 
-## Static deployment versus dynamic execution
+[`reference_suite.py`](../scripts/checks/reference_suite.py) compares retained
+logit rows from a complete, passing strict Vosti suite with Transformers.
+It first checks the suite's inputs, results and evidence of cache reuse.
 
-| Sealed during qualification | Dynamic under the Engine proof |
+## Fixed and dynamic choices
+
+Matrix multiplication uses the model and call-site dimensions `(N, K)` to
+choose the launch. The token dimension `M` varies at runtime. The engine
+compiles in a fixed KV page size.
+
+| Fixed during preparation | May vary within the proof's bounds |
 | --- | --- |
-| Model profile and complete resolved config | Request arrival and admission |
-| Exact kernel/support source catalog and contracts | Scheduler ordering and batching |
-| Hardware/compiler/runtime environment | Decode and prefill mixture |
-| Kernel wrapper, specialization, and launch meta | Token, query, and KV lengths within proved domains |
-| No additional sealed choice | Prefix reuse, page allocation, eviction, and optional CUDA-graph execution under its separate capability and replay premise |
+| Model profile and resolved configuration | Arrivals, admission, scheduling and batching |
+| Kernel and support sources, contracts and launch settings | Mix of prefill and decode, token counts, query and KV lengths |
+| Hardware and software environment | Page allocation, prefix reuse and eviction |
 
-Cross-trace determinism requires the same semantic model and complete plan
-identity. Changing a sealed choice creates a different theorem premise and
-requires a separately qualified deployment.
+CUDA graphs are optional. Replay requires a matching graph capability and
+the [replay assumption](verification.md#one-engine-step).
 
 ## What backend probes establish
 
-The trust chain is conditional:
+The verifier derives kernel properties from assumptions about primitive
+operations. It requires a supported proof, a matching typed artifact and
+evidence that the annotation premises, including quantified premises, are
+satisfiable. Satisfiability alone cannot establish physical realizability
+or discharge extra numerical conditions introduced by the analyzer.
 
-~~~text
-tested primitive obligations
-  + trusted verifier derivation
-  + exact source/specialization/runtime binding
-  => imported kernel property
-~~~
+Probes exercise the shapes, data types and warp/stage settings in the
+candidate. They cover arithmetic, casts, reductions, dot products, memory
+access, address calculations, control flow, grid behavior, masks and
+BF16/FP32 conversions. The registry rejects unknown operations, properties,
+probe families and routing.
 
-The verifier derives structural, regional, and selected-row properties from
-primitive semantics. Qualification probes the specialized primitive
-obligations and execution contexts used by that derivation; it does not
-independently prove whole serving kernels.
+For determinism, locality and exact identities, probes compare shapes,
+data types and element bytes, including the signs of zeros and NaN payloads.
+A numerical zero test accepts either sign. It cannot establish bitwise
+additive identity or remove multiplication's dependence on the sign.
 
-The probe registry fails closed on unknown operations, properties, probe
-families, or routing. It covers the specialized shapes and dtypes required by
-the sealed catalog, including arithmetic and casts, reductions, dot products,
-memory operations, control/grid behavior, address arithmetic, mask identities,
-and relevant BF16/FP32 conversions. Unified relational-dataflow artifacts supply
-both batch and selected-row imports through one qualified verifier. Failed or
-unsupported proofs, missing artifacts, and absent positive typed annotation
-satisfiability evidence are rejected. This satisfiability check includes
-quantified premises but does not discharge analyzer-added numerical conditions
-or establish physical realizability on the GPU.
+## Limits of qualification
 
-Determinism, locality, and exact-identity probes compare tensor shapes, dtypes,
-and element bytes, including signed zero and NaN payloads. Explicit numerical
-zero properties permit either zero sign; they do not qualify bitwise additive
-identity or erase the sign dependency of elementwise multiplication.
+A passing report covers the cases exercised in the recorded environment.
+The mapping from analyzer rules to backend requirements and the inventory
+of possible launches still require human review. Block-pointer records omit
+some stride and order expressions. The seal does not include compiler binary
+identity, all compiler flags or hashes of the resulting GPU binaries.
 
-A passing report establishes only bounded observations on the recorded
-environment. It does not prove:
-
-- numerical correctness of a full kernel;
-- the soundness of the verifier's rule-to-obligation derivation;
-- correspondence between the reviewed model-to-launch inventory and every
-  reachable Python call;
-- Python/Torch tensor representation or physical memory safety;
-- correctness of Triton compilation or GPU execution; or
-- equivalence with another launch plan or environment.
-
-## Residual qualification gaps
-
-Remaining gaps are:
-
-- the analysis-rule-to-backend-obligation mapping is a reviewed closed
-  inventory rather than an automatically emitted derivation trace;
-- the model-to-launch inventory is independently checked but not extracted by a
-  formally verified call-graph analysis;
-- specialized block-pointer records do not retain every source stride/order
-  expression;
-- probes are bounded tests even when every sealed warp/stage context is covered;
-  and
-- compiler-binary identity, relevant flags, and compiled artifact hashes are
-  not sealed.
-
-The verifier, lowering, runtime representation, compiler, GPU, and correspondence
-between analyzed and executed code remain in the TCB. See the generated
-[trust inventory](../audit/tcb.md) and [claim ledger](../audit/claims.md).
+The verifier and its translation, physical tensor representations and memory
+safety, compilation and GPU execution remain part of the
+[trusted computing base](../audit/tcb.md). The [claim ledger](../audit/claims.md)
+lists the assumptions used in the proof.

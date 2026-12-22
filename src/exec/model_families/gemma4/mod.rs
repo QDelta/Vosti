@@ -1,5 +1,5 @@
-//! Gemma-4 adapters for the shared checked four-norm decoder.
-//! Physical weights and immutable layer policies bind to the shared full forward.
+//! Bind Gemma 4 weights and per-layer policies to the shared four-norm
+//! decoder for text inference.
 
 use crate::model_config::ModelArchitecture;
 use crate::boundary::dense_layer_primitives as DLP;

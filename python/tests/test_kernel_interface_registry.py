@@ -17,11 +17,11 @@ def ownership():
 
 
 def test_shared_registry_has_no_family_owner():
+    from scripts.common.model_paths import supported_families
+
     inventories, interfaces = load_registry()
-    assert set(inventories) == {"qwen3", "llama3", "gemma3", "gemma4"}
-    assert set(interfaces) == {"attention", "linear", "qkv", "rms_norm", "residual_rms_norm", "offset_rms_norm",
-                               "add", "silu_mul", "gelu_tanh_mul", "scale", "softcap", "embedding", "scaled_embedding",
-                               "head_rms_norm", "offset_head_rms_norm", "rotary", "kv_store"}
+    assert set(inventories) == set(supported_families())
+    assert set(interfaces) == {"attention", "kv_store"} | set(rectangular_operators_from_source())
     for entry in inventories.values():
         assert set(entry) == {"scope", "inventory"}
     assert {m["module"] for m in interfaces["attention"]["consumer_modules"]} >= {

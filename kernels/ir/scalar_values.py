@@ -1,8 +1,6 @@
-"""Opaque floating values for relational congruence, distinct from Z3 integers.
-
-No real-number or IEEE algebra is assumed here. Operations are deterministic
-functions of their ordered operands and static identity. Interpreting them as
-the deployed floating operations remains part of the backend trust boundary.
+"""Model floating-point operations as functions of ordered operands and static
+parameters. Equal inputs give equal outputs. The encoding assumes no real
+or IEEE arithmetic laws and relies on the backend for physical execution.
 """
 
 import struct

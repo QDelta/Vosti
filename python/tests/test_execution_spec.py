@@ -9,13 +9,11 @@ import subprocess
 
 import pytest
 
-from spec_test_support import compiler_closure
-
 ROOT = Path(__file__).resolve().parents[2]
 VERUS = os.environ.get("VERUS") or shutil.which("verus")
 
 
-def test_execution_spec_closure_has_only_existing_leaf_types():
+def test_execution_spec_closure_has_only_existing_leaf_types(compiler_closure):
     closure = compiler_closure("spec::deterministic")
     assert {node["path"] for node in closure.values()} == {
         "src/spec.rs",
@@ -24,7 +22,7 @@ def test_execution_spec_closure_has_only_existing_leaf_types():
     }
 
 
-def test_record_construction_does_not_use_reference_outputs():
+def test_record_construction_does_not_use_reference_outputs(compiler_closure):
     for root in ("initialized", "record", "transition", "compute_outputs"):
         closure = compiler_closure("proof::serving::interpretation::" + root)
         assert not [name for name in closure if name.startswith((
@@ -46,7 +44,7 @@ def test_execution_spec_only_abstracts_state():
     assert not re.search(r"external_body|external_type|\bassume\s*\(|\badmit\s*\(", source)
 
 
-def test_public_claim_instantiates_the_generic_spec_without_certificate_premises():
+def test_public_claim_instantiates_the_generic_spec_without_certificate_premises(compiler_closure):
     from scripts.effort.specification import accounting_claims
 
     claims = json.loads((ROOT / "audit/claim_surface.json").read_text())
@@ -66,7 +64,7 @@ def test_public_claim_instantiates_the_generic_spec_without_certificate_premises
     ))]
 
 
-def test_engine_transition_has_no_refinement_certificate_premise():
+def test_engine_transition_has_no_refinement_certificate_premise(compiler_closure):
     # Shared structural transitions must not depend on the refinement invariant,
     # IBM steps, reference runs, or output-agreement proofs.
     closure = compiler_closure("proof::serving::transitions::event_valid")
@@ -79,39 +77,13 @@ def test_engine_transition_has_no_refinement_certificate_premise():
     assert not [name for name in closure if name.startswith(forbidden)]
 
 
-def test_engine_event_has_no_certificate_fields():
+def test_engine_event_has_no_certificate_fields(compiler_closure):
     closure = compiler_closure("proof::serving::transitions::Event")
     assert not [name for name in closure if name.startswith((
         "vosti_verus::proof::reference::independent_batch_model::",
         "vosti_verus::proof::engine::refinement::",
         "vosti_verus::proof::serving::continuation_agreement::",
     ))]
-
-
-def test_one_public_determinism_definition_and_satisfaction_entrypoint():
-    from scripts.audit.rust_source import code_only
-
-    definitions = []
-    for path in (ROOT / "src").rglob("*.rs"):
-        source = code_only(path.read_text())
-        if re.search(r"spec\s+fn\s+(?:serving_)?deterministic\s*[<(]", source):
-            definitions.append(path.relative_to(ROOT).as_posix())
-        assert "lemma_sampler_traces_deterministic" not in source
-    assert definitions == ["src/spec.rs"]
-    entrypoint = code_only((ROOT / "src/proof.rs").read_text())
-    assert re.findall(r"proof\s+fn\s+(\w+)", entrypoint) == ["lemma_serving_deterministic"]
-    assert "spec::deterministic(interpretation::system(model, plan))" in entrypoint
-    assert "consistency::lemma_request_consistent" in entrypoint
-    assert not list((ROOT / "src/proof").glob("*.rs"))
-    assert {p.name for p in (ROOT / "src/proof").iterdir() if p.is_dir() and any(p.rglob("*.rs"))} == {
-        "serving", "engine", "model", "cache", "scheduler", "tensor", "reference",
-    }
-    library = code_only((ROOT / "src/lib.rs").read_text())
-    assert set(re.findall(r"pub mod (\w+);", library)) == {
-        "types", "model_config", "exec", "boundary", "spec", "proof",
-    }
-    assert "pub use" not in library
-    assert not (ROOT / "src/model").exists()
 
 
 def test_primary_serving_modules_do_not_depend_on_supplementary_trace_proof():

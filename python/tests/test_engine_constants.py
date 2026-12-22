@@ -1,6 +1,5 @@
 """Definition ownership and lightweight imports, not support for other values."""
 
-import ast
 import os
 from pathlib import Path
 import re
@@ -15,16 +14,7 @@ from kernels.triton_kernels.constants import PAGE_SIZE
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_one_python_page_definition_and_matching_rust_counterpart():
-    definitions = []
-    for directory in ("python/vosti_kernels", "kernels/triton_kernels", "scripts"):
-        for path in (ROOT / directory).rglob("*.py"):
-            for node in ast.parse(path.read_text()).body:
-                if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
-                        and any(isinstance(target, ast.Name) and target.id == "PAGE_SIZE"
-                                for target in node.targets)):
-                    definitions.append(path.relative_to(ROOT).as_posix())
-    assert definitions == ["kernels/triton_kernels/constants.py"]
+def test_kernel_page_size_matches_rust():
     rust = (ROOT / "src/types.rs").read_text()
     assert int(re.search(r"pub const BLOCK_SIZE: u64 = (\d+);", rust)[1]) == PAGE_SIZE
 

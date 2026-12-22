@@ -1,1 +1,1 @@
-"""Gemma-4 dense text family (serving qualification in progress)."""
+"""Gemma 4 text inference, from checkpoint loading to kernel launches."""

@@ -1,10 +1,7 @@
-//! Architecture-neutral serving refinement and trace construction.
-//!
-//! The public definition lives in `spec`; this module constructs
-//! their independent-batch witnesses, preserves semantic/cache provenance for
-//! the architecture selected by the engine, and packages actual init, admit,
-//! and compute executions into finite observable traces. Family semantics enter
-//! only through the closed `model_architecture` contracts.
+//! Refine initialization, admission and compute steps to independent
+//! request machines. The proof preserves cache provenance and constructs
+//! a finite observable trace. The `model_architecture` contracts supply
+//! the model semantics for the selected family.
 
 use crate::model_config::ModelConfig;
 use crate::exec::cache_scheduler;
@@ -158,10 +155,9 @@ pub open spec fn eng_valid(engine: &Engine) -> bool {
     && engine.kv_caches_repr@.len() == engine.model_config.num_layers as nat
 }
 
-// Machine-side counterpart of `eng_cache_shape_ok`: every machine's per-layer
-// caches have `num_blocks` full pages. The driver establishes this alongside
-// `inv` at step 0. Each step preserves it because the machine store and the
-// prefix-filled base both keep the page structure.
+// Each independent machine starts with `num_blocks` full pages per
+// layer. Both prefix copying and the machine store preserve that shape,
+// matching `eng_cache_shape_ok`.
 pub open spec fn mach_cache_shape_ok(
     ibm: &IndependentBatchModel,
     num_blocks: nat,

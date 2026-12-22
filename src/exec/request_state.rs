@@ -1,6 +1,5 @@
-// Executable request state plus structural request semantics.  Dafny `Seq`
-// is executable, but Verus `Seq` is spec-only, so token histories are stored
-// as `Vec<TokenId>` and specs use the `@` view.
+// A request stores its token history in a `Vec<TokenId>`. Specifications
+// use the sequence view `@` because Verus `Seq` values exist only in proofs.
 
 pub use crate::boundary::sampler::SamplerState;
 use crate::types::{RequestId, TokenId};
@@ -84,16 +83,11 @@ pub proof fn lemma_eos_tokens_from_policy_eq(a: RequestState, b: RequestState)
     );
 }
 
-// The supported Qwen 3 and Gemma 3 checkpoints, plus the target Llama 3.1
-// checkpoint, use at most three alternative one-token terminators. Encoding that
-// admitted bound as a finite value type keeps the executable request state
-// free of a sequence-valued field and gives the solver a cheap structural
-// equality.  The private fields make this an immutable value outside this
-// module; unused slots repeat the first token, so every value is nonempty.
-// Fixed implementation bound, not a tunable limit. The Python counterpart is in
-// python/vosti_kernels/serving_workload.py. Changing both values is insufficient:
-// review/update the three-field representation, lifecycle logic, and proofs,
-// then reverify and retest.
+// A request accepts one to three single-token terminators. Unused fields
+// repeat the first ID, so the set is always nonempty. Fixed fields let the
+// solver compare sets structurally. This bound also appears in
+// `python/vosti_kernels/serving_workload.py`. Raising it requires changing
+// the representation, the request lifecycle and their proofs.
 pub const MAX_EOS_TOKEN_IDS: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -186,9 +180,8 @@ impl EosTokenSet {
     }
 }
 
-// Runtime-facing request admission input.  Generated tokens and sampler state
-// are intentionally not caller-controlled: online arrivals always enter in the
-// same fresh phase as startup requests.
+// An online request starts like a startup request. The engine initializes
+// its sampler state and empty output history.
 pub struct NewRequest {
     pub request_id: RequestId,
     pub prompt_tokens: Vec<TokenId>,

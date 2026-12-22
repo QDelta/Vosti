@@ -1,6 +1,6 @@
-// Completed-tail publication. The Engine must call this only after forward
-// has materialized the supplied history; metadata fullness alone is not KV
-// readiness. Keep the one-page transition separate from plan/commit proofs.
+// Publish a completed decode page only after the forward pass has
+// written KV for the supplied history. The token list can fill a page
+// before the last token's KV exists.
 
 use super::*;
 

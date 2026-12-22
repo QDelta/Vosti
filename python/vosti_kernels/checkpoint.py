@@ -1,7 +1,6 @@
-"""Shared fail-closed safetensor inspection and materialization mechanics.
+"""Inspect safetensors shards and load the weights a model family specifies.
 
-Families supply exact expected names/shapes and the language-model prefix.
-This module neither selects kernels nor creates proof permissions.
+The family supplies the language model's key prefix, tensor names and shapes.
 """
 
 # @kernel-bridge-begin vosti_kernels::checkpoint_io

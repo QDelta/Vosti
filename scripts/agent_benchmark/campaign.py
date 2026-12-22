@@ -1,4 +1,4 @@
-"""Replay frozen tasks on explicitly selected, qualified serving modes."""
+"""Replay a fixed set of agent tasks on one mode from a completed serving campaign."""
 from __future__ import annotations
 
 import argparse
@@ -64,7 +64,7 @@ def main():
     p.add_argument('--serving-campaign', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--mode', default='vosti-padded-graph', help='Exact mode ID in the qualified serving campaign')
-    p.add_argument('--concurrency', type=int, help='Default: preserve prior pilot concurrency')
+    p.add_argument('--concurrency', type=int, help='Override the concurrency from the previous pilot')
     a = p.parse_args()
     mode = a.mode
     root = Path(__file__).resolve().parents[2]
@@ -97,17 +97,17 @@ def main():
         eos_token_ids=generation['eos_token_id'],
         generation_config_sha256=sha(checkpoint/'generation_config.json'),
         subset_reused_from=str(a.previous_pilot.resolve()),
-        comparison_note='Same frozen issues, agent prompts and per-task budgets; live trajectories may differ. '
-            'Compare concurrency explicitly; not an equal-work speedup measurement.')
+        comparison_note='Issues, agent prompts and per-task budgets are fixed. '
+            'Tool calls and generated tokens can vary. Compare concurrency and actual work alongside time.')
     plan['eos_strings'] = generation_eos_strings(tokenizer, plan)
-    # Validate the actual default template instead of adding unsupported API kwargs.
+    # Compare the checkpoint defaults on one sample prompt before launch.
     messages=[dict(role='user', content='Reply with the word ready.')]
     default = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True)
     explicit = tokenizer.apply_chat_template(messages, tokenize=True,
         add_generation_prompt=True, enable_thinking=False)
-    assert default == explicit, 'checkpoint default thinking policy needs explicit integration'
-    plan['thinking_policy'] = 'checkpoint default, verified equal to enable_thinking=False'
-    plan['chat_content_policy'] = 'string text; normalize baseline content arrays before the unmodified checkpoint template'
+    assert default == explicit, 'Default template and enable_thinking=False disagree on the sample prompt.'
+    plan['thinking_policy'] = 'Checkpoint default. The sample prompt matched enable_thinking=False.'
+    plan['chat_content_policy'] = 'Use text strings. Baselines join text parts before applying the checkpoint template.'
     template_path = output/'chat-template.jinja' if engine != 'vosti' else None
     spec = configure_launch(spec, plan, output, template_path)
     files = {}
@@ -165,7 +165,7 @@ def main():
         for path, expected in locked.items():assert sha(path) == expected, path
     gpu = spec['settings']['gpu_index']
     while gpu_pids(gpu):
-        print('WAIT: GPU occupied; no job launched or signalled', flush=True)
+        print('WAIT: GPU in use. Checking again in 30 seconds.', flush=True)
         time.sleep(30)
     check_inputs()
     telemetry = output/'telemetry'/f'{mode}.json'
@@ -186,7 +186,7 @@ def main():
     summary = json.loads((output/'trials'/mode/'summary.json').read_text())
     assert summary['complete'] and summary['attempted'] == len(images)
     if summary['infrastructure_errors']:
-        raise RuntimeError('infrastructure errors: preserve attempts for diagnosis; do not grade as model failures')
+        raise RuntimeError('Infrastructure errors stopped grading. Inspect the saved attempts before scoring the model.')
     save(output/'inference-complete.json', dict(complete=True,modes=[mode],
         tasks=len(images), finished_unix_s=time.time(), grading='pending official evaluation'))
     print('INFERENCE COMPLETE; START OFFICIAL GRADING', flush=True)

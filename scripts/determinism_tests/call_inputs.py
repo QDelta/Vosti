@@ -1,4 +1,4 @@
-"""Construct prediction inputs and resolve followups from earlier engine calls."""
+"""Build prediction inputs, including continuations of earlier engine calls."""
 from __future__ import annotations
 
 

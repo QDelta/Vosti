@@ -1,7 +1,7 @@
-"""Source-pinned dependency identities extracted from typed Verus VIR.
+"""Extract declaration dependencies from the Verus intermediate representation.
 
-The compiler resolves paths, reexports and method receivers. Focused
-extraction must never be presented as full-project proof success.
+The compiler resolves imports, reexports and method calls. Focused extraction
+provides the dependency graph. Use make verify-engine for the full proof.
 """
 
 import hashlib
@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
 from scripts.audit.check_verus_trust_manifest import _ITEM_START, _paren_delta
 
 DESTINATION = ROOT / 'target/effort/effort_dependencies.json'
+CARGO_VERUS = Path(os.environ.get('CARGO_VERUS', Path.home() / '.local/verus/cargo-verus'))
 TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|[()]|[^\s()]+')
 PROJECT_PATH = re.compile(r'\bvosti_verus::[^\s()"]+')
 RESOLVED_REFERENCE = re.compile(r'\(\s*(?:Fun\s+:path|Dt\s+Path)\s+(vosti_verus::[^\s()"]+)\s*\)')
@@ -137,24 +138,23 @@ def load_dependencies(root):
     try:
         data = json.loads(path.read_text())
     except FileNotFoundError as error:
-        raise ValueError('missing typed dependencies; run python3 scripts/effort/dependencies.py') from error
+        raise ValueError('Missing typed dependencies. Run python3 scripts/effort/dependencies.py') from error
     if (data.get('schema') != 'vosti.effort-dependencies.v1'
             or data['source_sha256'] != source_hashes(root)
             or data.get('extractor_sha256') != extractor_hash()):
-        raise ValueError('typed specification dependencies are stale; run python3 scripts/effort/dependencies.py')
+        raise ValueError('Typed specification dependencies are stale. Run python3 scripts/effort/dependencies.py')
     return data
 
 
-def main():
+def compile_declarations():
+    """Extract the current declaration graph without writing a paper snapshot."""
     target = ROOT / 'target/effort-compiler'
     target.mkdir(parents=True, exist_ok=True)
-    before = source_hashes(ROOT)
     env = dict(os.environ)
-    verus = Path(os.environ.get('CARGO_VERUS', str(Path.home() / '.local/verus/cargo-verus')))
-    env['PATH'] = str(verus.parent) + os.pathsep + env['PATH']
+    env['PATH'] = str(CARGO_VERUS.parent) + os.pathsep + env['PATH']
     env.setdefault('PYO3_PYTHON', str(ROOT / '.venv/bin/python'))
-    # Focus uses a separate partial-verification cache. Keep its build and
-    # Verus logs separate: Verus clears its log directory before extraction.
+    # Keep the focused build outside the log directory. Verus clears
+    # that directory before writing the declaration graph.
     cache = target / 'build/verus-partial'
     if (cache / 'CACHEDIR.TAG').exists():
         subprocess.run(['cargo', 'clean', '-p', 'vosti-verus', '--target-dir', str(cache)],
@@ -162,23 +162,28 @@ def main():
     vir = target / 'vir/crate-simple.vir'
     vir.unlink(missing_ok=True)
     with (target / 'extraction.log').open('w') as log:
-        subprocess.run([str(verus), 'focus', '--locked', '--offline',
+        subprocess.run([str(CARGO_VERUS), 'focus', '--locked', '--offline',
                         '--fwd-verus-args-to', 'roots',
                         '--target-dir', str(target / 'build'), '--',
                         '--verify-only-module', 'boundary::scalar',
                         '--log', 'vir-simple', '--log-dir', str(vir.parent)],
                        cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
-    declarations = extract(vir, ROOT)
+    return extract(vir, ROOT)
+
+
+def main():
+    before = source_hashes(ROOT)
+    declarations = compile_declarations()
     if source_hashes(ROOT) != before:
         raise ValueError('Rust sources changed during compiler extraction')
     data = dict(schema='vosti.effort-dependencies.v1', source_sha256=before,
                 extractor_sha256=extractor_hash(),
-                compiler=subprocess.check_output([str(verus.parent / 'verus'), '--version'],
+                compiler=subprocess.check_output([str(CARGO_VERUS.parent / 'verus'), '--version'],
                                                  text=True).strip(),
                 proof_checked=False, declarations=declarations)
     DESTINATION.parent.mkdir(parents=True, exist_ok=True)
     DESTINATION.write_text(json.dumps(data, indent=2) + '\n')
-    print(f'Extracted {len(declarations)} compiler-resolved declarations; no proof claim.')
+    print(f'Extracted {len(declarations)} compiler-resolved declarations for source accounting.')
 
 
 if __name__ == '__main__':

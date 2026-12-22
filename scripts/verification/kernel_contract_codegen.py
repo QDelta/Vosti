@@ -1,8 +1,7 @@
-"""Generate Verus contracts and checked adapters from proved kernel ContractIR.
+"""Generate Verus specifications and adapters from proved kernel contracts.
 
-This module does not know operation semantics.  Axis projections have one
-supported lowering: the raw relational theorem plus a rectangular framework
-adapter.  Any unrecognized precondition, tensor role, type, or output shape fails closed instead of being omitted.
+For an axis projection, emit the raw relational theorem and a rectangular
+adapter. Reject unsupported preconditions, tensor roles, types and shapes.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Small architecture-neutral qualification of actual padded-cover replay."""
+"""Check CUDA graph replay with a larger padded shape on a small workload."""
 from __future__ import annotations
 
 import argparse

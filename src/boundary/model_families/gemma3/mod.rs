@@ -1,4 +1,4 @@
-//! Gemma3 text projection of the tensor-runtime and role-binding boundary.
+//! Connect Gemma 3 text weights and runtime operations to the engine.
 
 pub mod deployment;
 pub mod config;

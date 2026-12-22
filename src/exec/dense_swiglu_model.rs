@@ -212,9 +212,8 @@ pub(crate) fn model_forward(
                 RT::select_sample_logits_repr(logits_repr, cu_q_repr, i as nat)),
         )
         && final(kv_perms).len() == old(kv_perms).len()
-        // Permission-shape preservation (surfaced 2026-08-06 for the
-        // verified `engine.step`): the take/put discipline leaves the
-        // permission collection in its entry shape.
+        // Every layer returns the permissions it took. The engine can
+        // reuse the same collection and tensor IDs in the next step.
         && final(kv_perms).extracted() == Set::<int>::empty()
         && RT::kv_perms_ids_distinct(*final(kv_perms))
         && (forall|j: int| 0 <= j < config.num_layers as int ==>
@@ -265,7 +264,7 @@ pub(crate) fn model_forward(
             ) by {};
     }
 
-    // Step 1: embed.
+    // Embed the input tokens.
     let scope0: Ghost<Set<RT::TensorId>> = Ghost(Set::<RT::TensorId>::empty());
     let tracked embed_p_ref = wp.tracked_borrow_embed_weight();
     let (h0, h0_p) = RT::embed(runtime, input_ids, embed_weight,
@@ -358,10 +357,10 @@ pub(crate) fn model_forward(
         return (logits, lp);
     }
 
-    // Step 2: First layer.
-    // Pin ids on both sides of the take just as the general layer loop does.
-    // These snapshots make the take/kernel/put frame independent of the
-    // solver's treatment of `old(kv_perms)` across the first-layer call.
+    // Record tensor IDs before and after taking the first layer's
+    // permissions. These snapshots prove that the kernel and the return
+    // of the permissions preserve the other layers, independently of how
+    // the solver handles `old(kv_perms)` across the call.
     let ghost pre_take0_k_ids: Seq<RT::TensorId> =
         Seq::new(n as nat, |j: int| kv_perms.k_id(j));
     let ghost pre_take0_v_ids: Seq<RT::TensorId> =
@@ -569,8 +568,8 @@ pub(crate) fn model_forward(
         };
     }
 
-    // Step 3: Layer loop (1..num_layers).  Loop invariant maintains the
-    // chain identity: `chain(_, first, _, 1) == chain(_, cur, _, i)`.
+    // For the remaining layers the loop maintains
+    // `chain(_, first, _, 1) == chain(_, cur, _, i)`.
     let mut i: usize = 1;
     proof {
         // Pin the established identity frame at the loop boundary, after the
@@ -610,14 +609,13 @@ pub(crate) fn model_forward(
             scope@.contains(cur_r.id()),
             input_ids_repr.len() == positions_repr.len(),
             slot_repr.len() == input_ids_repr.len(),
-            // Per-perm repr bonds and shapes (the chain identity itself is the
-            // last two invariant clauses below).
+            // Each permission ties a tensor to its logical rows.
             RT::tensor_repr_2d(cur_hp@, cur_h, cur_hp@.repr_2d()),
             RT::tensor_repr_2d(cur_rp@, cur_r, cur_rp@.repr_2d()),
             cur_hp@.repr_2d().len() == input_ids_repr.len(),
             cur_rp@.repr_2d().len() == input_ids_repr.len(),
-            // Chain-fold tracking: carries the `layer_chain_repr` fold identity
-            // forward, discharging the former tail `admit` (informal-proof G1).
+            // The loop processes the first `i` layers. Folding the remaining layers
+            // over the current state must give the same result as the full chain.
             layers_repr.len() == n as nat,
             pre_kv_reprs.len() == n as nat,
             layers_repr == RT::model_weights_repr_of(wp).layers,
@@ -887,7 +885,8 @@ pub(crate) fn model_forward(
         }
     }
 
-    // Step 4: Final add_rms_norm + last-row gather + lm_head linear.
+    // Apply the final residual RMSNorm, gather the last rows and
+    // project them through the language model head.
     let tracked fn_p_ref = wp.tracked_borrow_final_norm();
     let tracked lm_p_ref = wp.tracked_borrow_lm_head();
 

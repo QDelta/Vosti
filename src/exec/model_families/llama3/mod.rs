@@ -1,4 +1,4 @@
-//! Checked Llama3 model-forward composition.
+//! Llama 3 inference with the shared dense SwiGLU decoder.
 
 use crate::model_config::ModelArchitecture;
 use crate::boundary::dense_layer_primitives as DLP;

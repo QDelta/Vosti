@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify and generate the common attention catalog from admitted inventories."""
+"""Verify the selected attention cases and generate the shared attention interfaces."""
 
 import argparse
 import json
@@ -76,13 +76,13 @@ def check_or_write(body, manifest, *, write=False):
             path.write_text(text)
         elif not path.is_file() or path.read_text() != text:
             raise SystemExit(f"stale generated attention interface: {path}")
-    print("Attention raw catalog " + ("updated" if write else "matches qualified sources")
-          + "; checked adapters additionally require Verus.")
+    print("Attention catalog " + ("updated." if write else "matches the verified sources."))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true")
+    parser.add_argument("--write", action="store_true",
+                        help="Update the interface and manifest. Run make verify-engine to check the adapter.")
     args = parser.parse_args()
     check_or_write(*generate(), write=args.write)
 

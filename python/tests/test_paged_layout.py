@@ -1,4 +1,4 @@
-"""Checked page-table adapter groundwork; no imported attention axiom needed."""
+"""Check the page-table proofs in isolation, including invalid padding cases."""
 
 import os
 from pathlib import Path
@@ -16,8 +16,7 @@ VERUS = os.environ.get("VERUS") or shutil.which("verus")
 
 
 def module_source():
-    # Use the actual common arithmetic and engine metadata definitions. The
-    # page-table proofs use the production integer aliases, not Scalar values.
+    # Reuse the engine's arithmetic, metadata and integer types for page IDs.
     return f'''
 use vstd::prelude::*;
 mod fixture_types {{

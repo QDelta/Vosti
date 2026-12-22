@@ -1,4 +1,4 @@
-//! Gemma4 checkpoint configuration and its fixed numerical identities.
+//! Gemma 4 checkpoint configuration and fixed numerical parameters.
 
 use crate::model_config::{AttentionGeometry, AttentionKind, DenseGeometry, FloatParameterBits};
 #[cfg(verus_only)]

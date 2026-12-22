@@ -1,8 +1,7 @@
-"""Official grading with a least-privilege container factory and pinned images.
+"""Grade submitted patches with the official SWE-bench evaluator.
 
-Only container creation is replaced: patch application, tests and scoring remain
-the installed official SWE-bench implementation. Runs after all inference so
-grading CPU/IO cannot perturb serving measurements.
+Use pinned images and restrict container access. The upstream harness
+still applies patches, runs tests and decides which issues are resolved.
 """
 import argparse
 import importlib.metadata
@@ -18,7 +17,7 @@ from .prepare import save, sha
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--pilot', type=Path, required=True)
-    p.add_argument('--wait-pid', type=int, help='Wait for the owned inference campaign to exit via Linux pidfd')
+    p.add_argument('--wait-pid', type=int, help='Wait for inference to finish before grading (uses a Linux pidfd)')
     a = p.parse_args()
     root = a.pilot.resolve()
     if a.wait_pid is not None:

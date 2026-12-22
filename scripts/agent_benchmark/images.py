@@ -1,4 +1,4 @@
-"""Pull and pin only the selected pilot images, outside measured GPU runs."""
+"""Download and pin the selected task images before timing inference."""
 import argparse
 import json
 from pathlib import Path

@@ -1,9 +1,7 @@
-"""Strict schema validation shared by relational-contract normalizers.
+"""Validate serialized relational contracts before interpreting their regions.
 
-Unified contracts are proof-gated producer artifacts. Semantic
-normalizers still validate their complete serialized form before assigning a
-stronger meaning to it: malformed, non-canonical, or newly extended syntax is
-rejected until this trusted module is updated deliberately.
+The normalizers rely on the complete schema. Reject malformed input,
+noncanonical encodings and unknown fields, even for a proved contract.
 """
 
 from __future__ import annotations

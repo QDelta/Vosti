@@ -1,4 +1,4 @@
-"""Architecture-neutral helpers for immutable model-profile registries."""
+"""Load and select immutable model profiles."""
 
 from __future__ import annotations
 

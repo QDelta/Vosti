@@ -1,8 +1,8 @@
-"""Profile warmed native decode using an owned Nsight Systems session.
+"""Profile Vosti decode after warmup with Nsight Systems.
 
-Diagnostic only: node-level CUDA Graph tracing perturbs execution. Never use
-these request timings as benchmark results. Wrap this driver in GPU telemetry.
-The supplied launch spec must already reference a qualified deployment bundle.
+Use a qualified bundle and collect GPU telemetry alongside the profile.
+Tracing individual CUDA graph nodes affects latency, so use an untraced
+run for benchmark results.
 """
 from __future__ import annotations
 
@@ -23,6 +23,18 @@ from scripts.serving_benchmark.multi_turn import digest, write_new
 from scripts.serving_benchmark.run import read_server_metrics, send_request
 from scripts.serving_benchmark.server_config import clean_environment
 from scripts.serving_benchmark.server_trial import ROOT, gpu_pids, stop_server, wait_ready
+
+
+def profile_source(root):
+    """Only attribute a diagnostic to a commit when it describes the checkout."""
+    try:
+        revision = subprocess.check_output(
+            ['git', 'rev-parse', 'HEAD'], cwd=root, text=True, stderr=subprocess.DEVNULL,
+        ).strip()
+        dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=root))
+    except (OSError, subprocess.CalledProcessError):
+        return dict(source=None, base_revision=None, dirty=None)
+    return dict(source=None if dirty else revision, base_revision=revision, dirty=dirty)
 
 
 async def wave(spec, prompts, tokens):
@@ -62,8 +74,7 @@ def main():
         parser.error('decode profiling requires more than one output token')
     if gpu_pids(spec['settings']['gpu_index']):
         raise RuntimeError('selected GPU is occupied')
-    if subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT):
-        raise RuntimeError('profile requires a frozen clean checkout')
+    source = profile_source(ROOT)
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', spec['settings']['port']))
     args.output.mkdir(parents=True, exist_ok=False)
@@ -81,8 +92,7 @@ def main():
               '--cuda-graph-trace=node', *spec['command']]
     write_new(args.output / 'inputs.json', dict(spec=spec, workload_sha256=digest(workload),
         command=launch, tokens=args.tokens, concurrency=args.concurrency,
-        source=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
-        diagnostic_only=True))
+        diagnostic_only=True, **source))
     with (args.output / 'server.log').open('xb') as log:
         server = subprocess.Popen(launch, cwd=ROOT, env=env, stdout=log,
                                   stderr=subprocess.STDOUT, start_new_session=True)

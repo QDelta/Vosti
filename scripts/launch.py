@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Launch a supported Engine example or OpenAI server in the locked environment."""
+"""Run an inference example or start an OpenAI-compatible server for a local checkpoint."""
 
 import argparse
 import os
@@ -39,10 +39,14 @@ def launch_environment(environment: dict[str, str]) -> dict[str, str]:
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Set MODEL_PATH, VOSTI_DEPLOYMENT_BUNDLE and CUDA_VISIBLE_DEVICES. "
+               "See docs/setup.md for server and KV cache settings.",
+    )
     parser.add_argument("--kind", required=True, choices=("engine", "server"))
     parser.add_argument("--family", required=True, choices=supported_families())
-    parser.add_argument("args", nargs=argparse.REMAINDER, help="example arguments after --")
+    parser.add_argument("args", nargs=argparse.REMAINDER, help="Pass arguments after -- to the Rust example")
     args = parser.parse_args(argv)
     forwarded = args.args[1:] if args.args[:1] == ["--"] else args.args
     command = launch_command(args.kind, args.family, forwarded)

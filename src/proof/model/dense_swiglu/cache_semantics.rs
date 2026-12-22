@@ -22,8 +22,8 @@ use vstd::prelude::*;
 
 verus! {
 
-// Per-layer post-store cache for a SUBSEQUENT layer (input via `add_rms_norm`,
-// matching `decoder_layer_forward` / `decoder_layer_output_repr`).
+// Cache after a later layer stores KV. The input uses `add_rms_norm`,
+// as in `decoder_layer_forward` and `decoder_layer_output_repr`.
 pub open spec fn decoder_layer_kv_update_repr(
     config: DenseSwiGluForwardConfigRepr,
     wr: LayerWeightsRepr,
@@ -42,8 +42,8 @@ pub open spec fn decoder_layer_kv_update_repr(
     )
 }
 
-// Per-layer post-store cache for the FIRST layer (input via `rms_norm`, matching
-// `first_decoder_layer_forward` / `first_decoder_layer_output_repr`).
+// Cache after the first layer stores KV. Its input uses `rms_norm`,
+// as in `first_decoder_layer_forward` and `first_decoder_layer_output_repr`.
 pub open spec fn first_decoder_layer_kv_update_repr(
     config: DenseSwiGluForwardConfigRepr,
     wr: LayerWeightsRepr,
@@ -61,12 +61,9 @@ pub open spec fn first_decoder_layer_kv_update_repr(
     )
 }
 
-// Post-store cache reprs after running SUBSEQUENT layers `[start, len)` of the
-// chain, given the `(hidden, residual)` entering layer `start`.  Mirrors
-// `DS::layer_chain_repr`'s fold: layer `start` updates `kv[start]` with its
-// `decoder_layer_kv_update_repr`, then the hidden/residual advance via
-// `DS::decoder_layer_output_repr` and the recursion continues. Layers outside
-// `[start, len)` keep their incoming repr.
+// Fold over the remaining layers as in `DS::layer_chain_repr`. Each
+// layer updates its KV entry, advances the hidden and residual values,
+// and passes them to the next layer. Other cache entries stay unchanged.
 pub open spec fn layer_chain_kv_reprs(
     config: DenseSwiGluForwardConfigRepr,
     layers: Seq<LayerWeightsRepr>,
@@ -177,10 +174,8 @@ pub proof fn lemma_layer_chain_kv_reprs_len(
     }
 }
 
-// The fold starting at `start` only updates indices `start..layers.len()`.
-// Earlier layer caches are framing state and remain unchanged.  Besides being
-// useful for cache fidelity, this makes explicit a property that was previously
-// only implicit in the recursive `Seq::update` definition.
+// The fold changes only entries from `start` onward. Cache fidelity
+// therefore carries over for every earlier layer.
 pub proof fn lemma_layer_chain_kv_reprs_preserves_before_start(
     config: DenseSwiGluForwardConfigRepr,
     layers: Seq<LayerWeightsRepr>,
@@ -264,13 +259,8 @@ pub proof fn lemma_model_forward_kv_reprs_layer_zero(
 }
 
 
-// ---------------------------------------------------------------------------
-// Empty-plan identity (2026-08-06): a step over ZERO input tokens leaves every
-// layer's cache untouched.  Needed by the verified `engine.step` for its
-// empty-schedule early return (the plan's shape facts give input/positions/
-// slots all empty there).  Pure shape reasoning: the stored row block is
-// empty, and storing zero rows is the identity.
-// ---------------------------------------------------------------------------
+// With no input tokens, each layer stores zero rows and preserves its
+// cache. This justifies the engine's early return on an empty schedule.
 
 // Length preservation at the model level (wrapper over the chain lemma).
 pub proof fn lemma_model_forward_kv_reprs_len(

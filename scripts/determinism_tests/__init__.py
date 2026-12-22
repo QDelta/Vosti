@@ -1,1 +1,1 @@
-"""Self-contained cross-engine deterministic-relation experiment suite."""
+"""Compare deterministic behavior across inference engines."""

@@ -1,5 +1,5 @@
-//! Checked conversion from executable contracts to request/logit/token records.
-//! Whole-execution composition lives in `trace` and `consistency`.
+//! Derive request, logit and token records from the engine contracts.
+//! `trace` and `consistency` use these records to reason about whole runs.
 
 use crate::exec::engine::{self, Engine, StepReprs};
 use super::{transitions as E, interpretation as I};

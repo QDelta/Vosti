@@ -1,7 +1,7 @@
-"""Shared, inspectable server launch configuration for the performance matrix.
+"""Build server launch commands for the benchmark.
 
-These are benchmark launch settings, not model/kernel deployment selection.
-No backend is pinned for default modes. Vosti always loads a qualified bundle.
+Default modes leave backend selection to the engine. Vosti loads a
+qualified deployment bundle.
 """
 from __future__ import annotations
 

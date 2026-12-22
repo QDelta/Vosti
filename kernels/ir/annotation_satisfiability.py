@@ -1,9 +1,9 @@
-"""Existence of a typed input pair satisfying the complete declared annotation.
+"""Check whether any pair of abstract inputs satisfies the declared premises.
 
-This is a qualification check, not part of the universal equality derivation.
-Tensor values use the existing abstract scalar sorts. Numeric/backend premises
-introduced by the analyzer are not interpreted here, nor is a satisfying model
-a proof of physical GPU-input realizability.
+This check detects vacuous goals. The equality proof runs separately.
+The model uses abstract scalar sorts and omits numeric and backend conditions
+added by the analyzer. A satisfying assignment may have no physical GPU
+representation.
 """
 
 from typing import TYPE_CHECKING, Literal

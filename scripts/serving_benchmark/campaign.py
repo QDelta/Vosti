@@ -155,7 +155,7 @@ def main():
     def monitored(label: str, command: list[str], gpu: int) -> tuple[int, Path]:
         check_inputs()
         while gpu_pids(gpu):
-            print('WAIT: GPU occupied; no job launched or signalled', flush=True)
+            print('WAIT: GPU in use. Checking again in 30 seconds.', flush=True)
             time.sleep(30)
         directory = output / 'commands' / label
         directory.mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,7 @@
-//! Shared executable model-configuration schema.
+//! Model configuration shared by the engine and its proof.
 //!
-//! Family-specific checkpoint records live beside their family adapters.
-//! This module defines data only; semantic projections live in `proof`.
+//! Family adapters define checkpoint records. The proof modules interpret
+//! the data types declared here.
 
 use vstd::prelude::*;
 

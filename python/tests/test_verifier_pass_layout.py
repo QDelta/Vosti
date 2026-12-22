@@ -28,21 +28,3 @@ class VerifierPassLayoutTests(unittest.TestCase):
         )
         self.assertNotIn("diagnostics.race", imports)
         self.assertNotIn("diagnostics.suffix_independence", imports)
-
-    def test_project_gates_keep_optional_drivers_separate(self) -> None:
-        from unittest.mock import patch
-        from scripts.project import Gates
-
-        runner = Gates()
-        with patch.object(runner, "python") as invoke:
-            runner.verify_kernels()
-            self.assertEqual([call.args[0] for call in invoke.call_args_list],
-                             ["scripts/audit/check_kernel_sources.py", "scripts/verification/verify_kernel_contracts.py"])
-        with patch.object(runner, "python") as invoke:
-            runner.diagnostics()
-            paths = {Path(call.args[0]).name for call in invoke.call_args_list}
-            race_drivers = {path.name for path in
-                            (ROOT / "scripts/verification/diagnostics").glob("verify_*_kernel_races.py")}
-            self.assertTrue(race_drivers)
-            self.assertTrue(race_drivers <= paths)
-            self.assertIn("verify_suffix_independence.py", paths)

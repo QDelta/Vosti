@@ -1,4 +1,4 @@
-// Llama 3 OpenAI-compatible serving through the architecture-dispatched Engine.
+// OpenAI-compatible server for Llama 3 text inference.
 
 use vosti_verus::boundary::model_families::llama3::deployment as LLAMA_DEPLOYMENT;
 

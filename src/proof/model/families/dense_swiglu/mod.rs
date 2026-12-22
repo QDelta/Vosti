@@ -1,8 +1,6 @@
-//! Shared dense-SwiGLU implementation of the model-family proof contract.
-//!
-//! Qwen3 and Llama3 share this entire proof composition. Family boundaries
-//! establish which configurations are admitted; these proofs consume the
-//! exact configuration carried by the model and contain no family policy.
+//! Qwen3 and Llama 3 share the proof for dense SwiGLU decoders.
+//! The family adapters check which configurations are supported. The
+//! proof uses the configuration supplied with the model.
 
 use crate::proof::model::dense_swiglu::cache_semantics as CACHE;
 #[cfg(verus_only)]

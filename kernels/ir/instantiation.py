@@ -1,8 +1,7 @@
-"""Structural suggestions for quantified-schema instantiation, never evidence.
+"""Suggest substitutions for quantified schemas by matching variable paths.
 
-Only paths containing a schema variable are matched. Fixed siblings may differ
-(for example, two coordinates related by premises); consumers must prove the
-FULL instantiated domain and region claims. No equality follows from a match.
+Other coordinates may differ. The caller must prove the full instantiated
+domain and region claims before using an equality.
 """
 from itertools import product
 

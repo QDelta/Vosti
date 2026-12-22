@@ -1,7 +1,8 @@
-# One public entry point; orchestration and specialist commands live in scripts/.
+# scripts/project.py implements the verification and test commands.
 .DEFAULT_GOAL := help
 UV ?= uv
 UV_SYNC_FLAGS ?= --locked
+SUITE ?= all
 VERUS ?= $(HOME)/.local/verus/verus
 CARGO_VERUS ?= $(HOME)/.local/verus/cargo-verus
 export VERUS CARGO_VERUS
@@ -15,15 +16,15 @@ help:
 	@printf '%s\n' \
 	  'setup           Install the locked Python environment' \
 	  'build           Build the Rust library' \
-	  'verify          Verify the engine and all deployed kernel contracts' \
-	  'verify-engine   Whole-crate Verus proof and emitted-VIR trust check' \
-	  'verify-kernels  All families: kernel proofs and generated freshness' \
-	  'test            CPU Rust, Python, and kernel regression suites' \
-	  'test-gpu        One FAMILY; requires explicit GPU, checkpoint, bundle' \
-	  'check           Complete CPU gate, including examples and diagnostics' \
-	  'generate        Regenerate shared kernel interfaces and claim ledger' \
-	  'clean           Remove build artifacts; preserve .venv' \
-	  'See scripts/README.md for focused tests, audits, and accounting.'
+	  'verify          Run the engine and kernel proofs' \
+	  'verify-engine   Verify the crate and check its trusted declarations' \
+	  'verify-kernels  Verify every deployed case and check generated interfaces' \
+	  'test            Run CPU tests (SUITE=rust, runtime, python, kernels or checkpoint)' \
+	  'test-gpu        Test FAMILY with the selected GPU, checkpoint and bundle' \
+	  'check           Run proofs, claim checks, examples, CPU tests and diagnostics' \
+	  'generate        Rebuild kernel interfaces, receipts and the claim ledger' \
+	  'clean           Remove Cargo build artifacts and keep .venv' \
+	  'See docs/setup.md for test suites and GPU settings.'
 
 setup:
 	$(UV) sync $(UV_SYNC_FLAGS)
@@ -31,7 +32,10 @@ setup:
 build:
 	$(UV) run --locked cargo build
 
-verify verify-engine verify-kernels test test-gpu check generate:
+test:
+	$(UV) run --locked python scripts/project.py test --suite "$(SUITE)"
+
+verify verify-engine verify-kernels test-gpu check generate:
 	$(UV) run --locked python scripts/project.py $@
 
 clean:

@@ -1,4 +1,4 @@
-"""Architecture-neutral RoPE table construction from sealed model config."""
+"""Build rotary embedding tables from the fixed model configuration."""
 
 from __future__ import annotations
 

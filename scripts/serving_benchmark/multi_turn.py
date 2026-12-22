@@ -1,7 +1,7 @@
-"""Synthetic, closed-loop multi-turn serving through the common HTTP client.
+"""Run synthetic multi-turn sessions over HTTP.
 
-Prepare once per tokenizer, then replay the same manifest on every engine.
-Answers are generated normally and carried forward as text, not substituted.
+Prepare one workload per tokenizer and reuse it across engines. Each turn
+includes the text that the engine generated on earlier turns.
 """
 
 from __future__ import annotations
@@ -517,11 +517,11 @@ async def run(args, tokenizer, workload, warmup=None):
             "client_source_sha256": {name: hashlib.sha256(
                 (Path(__file__).parent / name).read_bytes()).hexdigest()
                 for name in ("multi_turn.py", "run.py", "protocol.py")},
-            "timing_scope": "HTTP send to SSE completion; TTFT is first visible output event. "
-                            "Lifecycle throughput includes client processing, think time and drain. "
-                            "Optional warmup is excluded and retained separately. "
-                            "Offered-rate traces are fixed; causal/think delays and realized send lag are recorded. "
-                            "Cold means first turn, not verified cache miss; followup is not guaranteed hit.",
+            "timing_scope": "Latency runs from HTTP send to stream completion. TTFT ends at the first "
+                            "event with text or token IDs. Throughput includes client processing, "
+                            "think time and drain. Warmup is recorded separately. For fixed arrival "
+                            "traces, the client records delays from prior turns, think time and send lag. "
+                            "Cold and follow-up identify turn order. Check cache hits separately.",
             "warmup": warmup_result,
             **({"warmup_stages": stage_results} if isinstance(warmup, list) else {}),
             "server_metrics_before_warmup": before_warmup,
@@ -617,7 +617,7 @@ def main():
             arrival_trace=json.loads(args.arrival_trace.read_text()) if args.arrival_trace else None,
             concurrency=args.concurrency, stagger_seconds=args.stagger_seconds)
         if args.validate_only:
-            print("Valid workload and tokenizer; no HTTP requests sent.")
+            print("Workload and tokenizer checks passed. No HTTP requests were sent.")
             return
         args.base_url = args.base_url.rstrip("/")
         result = asyncio.run(run(args, tokenizer, workload, warmup))

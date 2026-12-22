@@ -1,4 +1,4 @@
-"""Shared SMT encoding and obligation results; not an artifact producer."""
+"""Encode SMT obligations and record their outcomes for the proof passes."""
 from dataclasses import dataclass, field
 from . import (
     BinOp, BoolLit, Cast, Expr, FloatLit, IntLit, Log2, Max, Min, Not,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare Engine logits, tokens, and optional KV writes with Transformers."""
+"""Compare Vosti logits, generated tokens and optional KV writes with Transformers."""
 
 from __future__ import annotations
 
@@ -494,17 +494,21 @@ def _compare_kv_steps(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("family", choices=tuple(FAMILIES))
     prompts = parser.add_mutually_exclusive_group()
-    prompts.add_argument("--prompt", help="Raw completion text (the family default if omitted)")
+    prompts.add_argument("--prompt", help="Raw completion prompt. Omit both prompt options for the family default.")
     prompts.add_argument("--chat-prompt", help="One user message rendered with the checkpoint chat template")
-    parser.add_argument("--max-tokens", type=int, default=1)
-    parser.add_argument("--check-kv", action="store_true")
-    parser.add_argument("--min-reference-margin", type=_threshold, default=1.0)
-    parser.add_argument("--max-logit-abs-error", type=_threshold, default=1.0)
-    parser.add_argument("--max-kv-abs-error", type=_threshold, default=1.0)
-    parser.add_argument("--output", type=Path)
+    parser.add_argument("--max-tokens", type=int, default=1, help="Generated tokens to compare (default %(default)s)")
+    parser.add_argument("--check-kv", action="store_true", help="Also compare KV cache writes at each step")
+    parser.add_argument("--min-reference-margin", type=_threshold, default=1.0,
+                        help="Minimum gap between the two highest Transformers logits at each step (default %(default)s)")
+    parser.add_argument("--max-logit-abs-error", type=_threshold, default=1.0,
+                        help="Largest allowed absolute difference across all compared logits (default %(default)s)")
+    parser.add_argument("--max-kv-abs-error", type=_threshold, default=1.0,
+                        help="Largest allowed absolute KV difference with --check-kv (default %(default)s)")
+    parser.add_argument("--output", type=Path,
+                        help="Write a new JSON report outside the checkout. Requires a clean Git revision.")
     args = parser.parse_args()
     if args.max_tokens <= 0:
         parser.error("--max-tokens must be positive")

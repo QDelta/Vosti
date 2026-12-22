@@ -1,8 +1,8 @@
-"""Reviewed purpose classification of the serving-spec/trusted declaration closure.
+"""Assign each specification line to one purpose in the paper table.
 
-Only the engine-independent specification module has abstract ownership.
-Proof-body-only specifications remain auxiliary. Each physical line has one
-owner; dependencies are still traversed across purpose boundaries.
+Only the engine-independent specification counts as abstract. Definitions
+used solely by proof bodies count as auxiliary. Traversal follows dependencies
+across all categories.
 """
 
 PURPOSES = ('abstract_spec', 'concrete_instantiation', 'runtime_contracts', 'auxiliary_proof')
@@ -137,8 +137,8 @@ def purpose_partitions(rust, audit):
             result[path][owners[path].get(line, 'auxiliary_proof')].append(line)
         assert sum(map(len, result[path].values())) == len(lines)
     return result, dict(
-        policy='Reviewed declaration/file purposes within the trace/trusted closure; '
-               'all remaining specification lines are auxiliary proof effort. '
-               'Abstract ownership is restricted to the engine-independent specification.',
+        policy='Classify dependencies of the theorem and trusted declarations by file and declaration. '
+               'Count remaining specification lines as auxiliary proof. Only the engine-independent '
+               'specification counts as abstract.',
         classified_declarations=classified,
     )

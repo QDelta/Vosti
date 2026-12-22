@@ -1,4 +1,4 @@
-// Host-side pool sizing runs once, after model loading and before Engine construction.
+// Size the KV pool once, after loading weights and before creating the engine.
 use pyo3::prelude::*;
 use vosti_verus::boundary::tensor_runtime as rt;
 use vosti_verus::types::BLOCK_SIZE;

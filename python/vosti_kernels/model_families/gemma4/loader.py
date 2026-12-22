@@ -1,7 +1,7 @@
-"""Fail-closed Gemma-4 dense text configuration and checkpoint loading.
+"""Check the Gemma 4 text configuration and load its weights.
 
-Loading is not admission to the verified serving engine. The family runtime,
-checked composition and deployment qualification must independently admit it.
+The loader selects the text model's tensors and leaves multimodal weights
+out of the Rust engine. The runtime checks the deployment separately.
 """
 
 from dataclasses import asdict, dataclass, fields

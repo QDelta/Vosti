@@ -5,7 +5,6 @@ from threading import Thread
 import unittest
 
 import httpx
-import pytest
 
 from scripts.serving_benchmark.protocol import (
     SseDecoder,
@@ -152,9 +151,11 @@ class ServingBenchmarkProtocolTests(unittest.TestCase):
         self.assertEqual(summary["successful_requests"], 1)
         self.assertIsNone(summary["time_to_first_token_ms"]["mean"])
 
-    @pytest.mark.loopback
     def test_open_loop_client_completes_real_sse_exchange(self) -> None:
-        server = ThreadingHTTPServer(("127.0.0.1", 0), FakeOpenAIHandler)
+        try:
+            server = ThreadingHTTPServer(("127.0.0.1", 0), FakeOpenAIHandler)
+        except PermissionError as error:
+            self.skipTest(f"Local HTTP fixture cannot bind to loopback: {error}")
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
 

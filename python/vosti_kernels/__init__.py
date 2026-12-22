@@ -1,8 +1,6 @@
-"""Architecture-neutral primitive surface for the trusted tensor boundary.
+"""Tensor operations that Rust calls through Python.
 
-Family checkpoint loaders and explicit qualified primitive runtimes live in
-their paired family modules. The package root exposes only shared primitive
-operations and runtime-neutral tensor helpers used by the Rust boundary.
+Each model family supplies its own checkpoint loader and qualified runtime.
 """
 
 __all__ = [

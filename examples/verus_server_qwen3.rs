@@ -1,4 +1,4 @@
-// Qwen3 OpenAI-compatible serving through the architecture-dispatched Engine.
+// OpenAI-compatible server for Qwen3 text inference.
 
 use vosti_verus::boundary::model_families::qwen3::deployment as QWEN_DEPLOYMENT;
 

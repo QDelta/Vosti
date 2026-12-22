@@ -1,10 +1,8 @@
-"""Intrusive, test-only capture of model K/V rows at cache scatter.
+"""Capture KV rows before and after a cache write in a reference test.
 
-The serving path does not import this module.  The reference harness installs
-an import hook through ``sitecustomize`` and wraps the checked Engine's KV
-scatter entry point.  Every record contains both the rows supplied to the
-scatter and the rows read back from their physical cache slots.  Arrays are
-copied to CPU as float32 solely to make BF16 values portable through NumPy.
+The harness wraps Vosti's scatter operation through `sitecustomize`. Copy the
+input rows and read back the same physical slots. Store both as float32
+so NumPy can represent every BF16 value.
 """
 
 from __future__ import annotations

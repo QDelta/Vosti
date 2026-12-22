@@ -1,11 +1,9 @@
 # Kernel contracts
 
-The generator turns verified kernel annotations into Verus assumptions and
-checked adapters for the engine. For annotation syntax, see
-[`kernels/README.md`](../kernels/README.md); for the surrounding proof, see
-[verification](verification.md).
-
-## Pipeline and ownership
+The kernel verifier establishes properties of individual Triton launches.
+The engine proof needs properties of model operations, which can involve
+several launches and a change of layout. This guide explains how the
+generated Verus interfaces connect the two.
 
 ```text
 annotated Triton + fixed specialization
@@ -17,187 +15,170 @@ annotated Triton + fixed specialization
     -> engine composition and determinism theorems
 ```
 
-`ir.kernel_verifier.verify_kernel_goal` selects the analysis from typed
-propositions, not kernel, architecture, parameter, or goal names. Preparation
-is shared across goals for one source and specialization.
+## From annotations to contracts
 
-- `ir.relational_dataflow` combines forward positional facts, guarded backward
-  dependencies, regional/scalar equality, and ordered operation alignment.
-  Successful qualified proofs produce `VerifiedDataflowContract`.
-- `ir.exact_effects` checks the supported temporal copy/frame fragment:
-  reaching copied values, writer coverage/disjointness, dtype identity, and
-  absence of writes in framed regions. It produces `VerifiedExactEffectContract`.
-- `ir.verus_contract` and `ir.verus_exact_effect` lower these artifacts to raw
-  Verus execution models, premises, conclusions, and imported certificates.
-- `scripts/verification/verify_kernel_contracts.py` qualifies the union of model-family
-  inventories once. The same qualified cases feed deployment receipts and
-  shared attention, rectangular, and mutation interface generation.
+[`verify_kernel_goal`](../kernels/ir/kernel_verifier.py) chooses an analysis
+from the typed propositions in the [annotations](../kernels/README.md#annotation-propositions-and-the-supported-proof-fragment).
+Goals for the same source and specialization share preparation. The names
+of goals, kernels, parameters and architectures have no proof significance.
 
-Each artifact records its source, specialization, goal, outputs, and analysis
-evidence. A relational proof is accepted only if it succeeds and its annotation
-premises are satisfiable, including quantified premises. This check does not
-establish that the premises describe a physically realizable GPU execution or
-discharge numerical assumptions added by the analysis. The analyzer remains trusted.
+| Analysis | What it checks | Result |
+| --- | --- | --- |
+| [Relational dataflow](../kernels/ir/relational_dataflow.py) | Positions, guarded dependencies, equality of regions and scalars, and operation order across executions | `VerifiedDataflowContract` |
+| [Exact effects](../kernels/ir/exact_effects.py) | Which values reach a copy, whether writers cover the destination without overlap, whether dtypes agree and whether framed regions stay untouched | `VerifiedExactEffectContract` |
 
-The [annotation language and supported proof fragment](../kernels/README.md#annotation-propositions-and-the-supported-proof-fragment)
-and [analysis review invariants](../kernels/README.md#analysis-review-invariants)
-are documented with the verifier.
+Each result records its source, specialization, goal, outputs and evidence.
+Relational proofs also require satisfiable annotation premises, including
+quantified premises. Satisfiability alone says little about whether a real
+GPU can realize the premises. Numerical assumptions from the analysis remain
+separate obligations.
+
+[`verify_kernel_contracts.py`](../scripts/verification/verify_kernel_contracts.py)
+qualifies the distinct cases across all model families once. Those cases
+supply both the deployment receipts and the engine interfaces.
 
 ## Raw Verus assumptions
 
-Goals for the same typed source execution share one opaque execution function
-and launch-state representation. Each goal retains its own complete premises.
-The written-output inventory comes from IR, not only from the selected goal:
-an attention goal may relate `o` without relating the also-written `lse`.
-Temporal exports retain before/after states and physical dtype premises.
+The [relational](../kernels/ir/verus_contract.py) and
+[exact-effect](../kernels/ir/verus_exact_effect.py) exporters describe
+launches as opaque Verus functions. Goals about one execution share its
+function and launch state. Each goal keeps its own premises. The kernel IR
+lists every output written, even when a goal relates only some of them.
+For example, an attention kernel can write both `o` and `lse` while the
+goal establishes equality only for `o`. A mutation contract also records
+before and after states and physical dtypes.
 
-Analyzer assumptions and external obligations become separate uninterpreted
-precondition predicates. Their exact labels and kinds remain in the manifest;
-diagnostic text is neither parsed as a theorem nor silently discharged.
-Consumers without a representation for a condition must reject it. In
-particular, runtime finiteness may remain an explicit assumption.
+Each analyzer assumption or external obligation becomes a separate
+uninterpreted predicate. The manifest retains its label and kind.
+A consumer must represent the condition or reject the contract. For
+example, finiteness at runtime can remain a premise of the theorem.
+Transparent helpers preserve quantified premises and provide Verus triggers.
 
-Unknown schema fields, mixed source executions, duplicate goals, colliding
-symbols, and unbound execution iterators are rejected. Transparent helpers
-preserve quantified premises and expose usable Verus triggers.
+The exporters reject unknown fields, mixed executions, duplicate goals,
+symbol collisions and unbound execution iterators.
 
 ## Checked engine adapters
 
-Identifier bindings are integration declarations, not semantic evidence.
-`scripts/verification/engine_kernel_bindings.py` declares attention port/coordinate roles
-and the default labels for engine-required properties. A scope can override
-`proof_goals` with distinct goal names for exactly those roles. Adding a model
-using existing interfaces changes its inventory, not the verifier rules.
+[Engine bindings](../scripts/verification/engine_kernel_bindings.py) assign
+roles to attention tensors and coordinates and give each required property
+a default goal name. A scope can substitute distinct names for those roles
+via `proof_goals`. The binding identifies a contract. Verus checks the
+adapter that uses it.
 
-- Rectangular adapters infer row/shared roles and semantic dimensions from
-  qualified tensor types. The axis normalizer accepts only complete supported
-  projections and preserves the exact raw domain.
-- Paged-attention adapters infer geometry from explicitly bound tensors. Shared
-  layout lemmas establish reshapes, page-table validity, and logical-to-physical
-  region correspondence. The compiled engine page size is fixed, not a new
-  deployment option or a proof-visible kernel tile.
-- Scatter adapters infer source, destination, indices, and row width from the
-  qualified typed effect. Checked copy/frame lemmas feed the paged-cache update
-  proof; batch invariance alone cannot justify mutation semantics.
+- **Rectangular kernels.** The adapter infers row and shared axes and
+  semantic dimensions from tensor types. Axis normalization requires a
+  complete supported projection and preserves the raw domain.
+- **Paged attention.** The adapter derives geometry from the bound tensors.
+  Layout lemmas justify reshapes, page-table validity and the correspondence
+  between logical and physical regions. The engine page size is fixed at
+  compile time, independently of kernel tile choices.
+- **Scatter.** The adapter infers the source, destination, indices and row
+  width from the typed effect. Copy and frame lemmas tell the cache proof
+  which values changed and which survived. Batch invariance alone cannot
+  establish either fact.
 
-Verus checks the adapters' bodies. Generating a file does not verify it.
-A new representation may need a new adapter even if the annotation language
-already expresses its contract. Unknown layouts are rejected.
+A model that uses an existing layout can reuse its adapter. A new layout
+may require a new adapter even if the annotation language can express its
+contract. The generator rejects unknown layouts.
 
 ### Attention
 
-Batch projection requires equality of complete referenced pages. Selected-row
-projection requires equality through the causal endpoint, including a clipped
-final page. Both projections refer to the same execution of the attention
-kernel. Sliding-window attention conservatively depends on the whole causal
-prefix, so these proofs do not justify window-only KV eviction.
+Two properties describe the same launch. **Batch projection** compares
+a request across batches given equal contents of all referenced pages.
+**Selected-row projection** compares a query row given equality through
+its causal endpoint, including just the visible part of the final page.
+Sliding-window attention also uses the full causal prefix as a conservative
+bound. The proof gives no basis for evicting KV pages outside the window.
 
-Every supported model uses two launches for full attention. The model profile
-fixes the head dimension and the group size `G = query_heads / kv_heads`.
-The split kernel is specialized by both values. All groups of the same head
-dimension share one merge kernel. Gemma's sliding-window layers use a separate
-single launch. Request lengths, batch size and scheduling decisions cannot
-change the reduction order.
+Full attention uses two launches. The model fixes the head dimension and
+group size `G = query_heads / kv_heads`. The split specialization depends
+on both. The merge specialization depends only on head dimension.
+Gemma's sliding-window layers use one separate launch.
 
-| Head dimension | G | Full-attention profiles |
-| --- | --- | --- |
-| 128 | 2 | Qwen 3 0.6B, Gemma 3 27B |
-| 128 | 3 | Llama 3.2 3B |
-| 128 | 4 | Llama 3.1 8B, Qwen 3 8B |
-| 128 | 8 | Llama 3.3 70B |
-| 256 | 2 | Gemma 3 4B and 12B |
-| 512 | 8 | Gemma 4 31B |
-| 512 | 16 | Gemma 4 12B |
+| Model | Query heads | KV heads | Head dimension | G |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen3 0.6B | 16 | 8 | 128 | 2 |
+| Llama 3.2 3B | 24 | 8 | 128 | 3 |
+| Llama 3.1 8B and Qwen3 8B | 32 | 8 | 128 | 4 |
+| Llama 3.3 70B | 64 | 8 | 128 | 8 |
+| Gemma 3 4B | 8 | 4 | 256 | 2 |
+| Gemma 3 12B | 16 | 8 | 256 | 2 |
+| Gemma 3 27B | 32 | 16 | 128 | 2 |
+| Gemma 4 12B | 16 | 1 | 512 | 16 |
+| Gemma 4 31B | 32 | 4 | 512 | 8 |
 
-| Where to look | Responsibility |
+For token `t` and query head `h`, the packed row is `G * t + h % G` and the
+KV head is `h // G`. Dividing the packed row index by `G` recovers the token
+index even when a group crosses a query tile boundary. The split kernel
+assigns logical page `p` to partition `p % 4`. It writes FP32 partial outputs
+and log-normalizers. The merge kernel combines the four partitions in a
+fixed order and restores BF16 outputs in query-head order. Batch size,
+request lengths and scheduling cannot select another reduction order.
+
+Both split projections cover **both scratch tensors**. The composition proof
+applies the merge batch contract twice, comparing each launch to a common
+one-row invocation. It checks the head mapping separately because a consistent
+permutation could preserve equality while returning the wrong heads.
+The numerical premise on masked values applies to every packed row.
+
+| Implementation | Responsibility |
 | --- | --- |
-| `python/vosti_kernels/dense_launch_plan.py` | Derive the two full-attention stage keys from the head geometry |
-| `python/vosti_kernels/kernels.py` | Resolve every stage of the sealed plan, then call the physical adapters |
-| `kernels/triton_kernels/attention_inputs.py` | Check shared query, cache, cumulative length and page-table representations before packing |
-| `kernels/triton_kernels/gqa_split.py` | Pack the queries, assign logical pages to four partitions and produce FP32 partial outputs and log-normalizers |
-| `kernels/triton_kernels/gqa_merge.py` | Merge the four partitions in a fixed order and restore BF16 query-head order |
-| `scripts/verification/split_gqa_adapter.py` | Bind the split and merge contracts to the checked layout |
-| `scripts/verification/templates/attention/` | Share the batch, prefix, canonical-row and model proofs in `shared/`. Keep layout-specific proofs in `single/` and `split_gqa/` |
-| `scripts/verification/attention_interface_catalog.py` | Generate a common dispatch for the model operation, raw output, premises and launch proof |
+| [Launch plan](../python/vosti_kernels/dense_launch_plan.py) and [dispatch](../python/vosti_kernels/kernels.py) | Derive the stage keys and resolve each stage of the sealed plan |
+| [Input checks](../kernels/triton_kernels/attention_inputs.py) | Validate queries, cache, cumulative lengths and page tables |
+| [Split](../kernels/triton_kernels/gqa_split.py) and [merge](../kernels/triton_kernels/gqa_merge.py) | Pack queries, compute partials and combine them |
+| [Split adapter](../scripts/verification/split_gqa_adapter.py) | Bind both contracts to the checked layout |
+| [Templates](../scripts/verification/templates/attention/) | Share batch, prefix, canonical-row and model proofs across layouts. Keep layout proofs in `single/` and `split_gqa/` |
+| [Interface catalog](../scripts/verification/attention_interface_catalog.py) | Generate dispatch for the model operation, raw outputs, premises and launch proof |
 
-For token `t` and query head `h`, the packed row is `G*t + h%G` and the KV
-head is `h//G`. A row's causal position follows from its index divided by
-`G`, including when a group spans two query tiles. Independently of `G`,
-the split kernel assigns logical page `p` to partition `p%4`.
-Both its batch and prefix contracts cover **both** scratch tensors. The
-composition proof uses the merge kernel's batch contract twice, comparing
-each launch to the same one-row invocation. It also checks the head mapping
-independently, since a consistent permutation could preserve row equality.
-The numeric premise on masked values still applies to every packed row.
+**Metadata checks.** Direct callers supply integer offsets and page indices.
+The adapter checks their values before converting to int32. Each sequence
+must fit the declared maxima, which may include padding. Its KV length must
+fit its page-table row. Even padding slots must contain valid page indices.
 
-Direct calls validate the original integer offsets and page indices before
-converting them to int32. Each actual sequence must fit the declared maxima
-and its KV length must fit its page-table row. The maxima can include padding.
-Every physical page index must be valid, including padding slots.
-
-The Engine establishes those value constraints through
-`paged_attention_launch_ready` and the int32 materializers. It supplies
-contiguous int32 metadata on the query device and sets `value_checks=False`
-so the adapter can run during CUDA graph capture without reading GPU values
-back to the host. The shape and representation checks still run.
-
-Each stage has a separate source digest, proof case and backend probe context.
-Regenerate the catalog through the [project gates](setup.md) and prepare a new
-deployment bundle after a change.
-
-Focused tests cover different parts of the integration.
-
-* `python/tests/test_split_gqa_adapter.py` checks the composition in Verus,
-  tests invalid proof variants and exercises the physical layout on CPU.
-* `python/tests/test_kernel_interface_admission.py` rejects mismatched proof
-  receipts, including missing stages and swapped roles.
-* `kernels/tests/runtime/test_fattn_paged_adapter.py` checks invalid offsets,
-  page indices, narrowing and the materialized metadata requirements.
-* `kernels/tests/runtime/test_split_gqa.py` runs all nine distinct full-attention
-  head layouts on CUDA.
-  It compares against PyTorch math SDPA with a numerical tolerance and requires
-  bitwise equality across batch and prefix replays of the same implementation.
-* `kernels/tests/runtime/test_attention_graph.py` changes query lengths,
-  KV lengths, page indices and queries separately between graph replays
-  for both split and sliding-window attention.
+The engine establishes these constraints through `paged_attention_launch_ready`
+and the int32 materializers. It supplies contiguous int32 metadata on the
+query device and sets `value_checks=False` to avoid copying GPU values to
+the host during CUDA graph capture. Shape and representation checks still run.
 
 ### Static alternatives
 
-Static alternatives are separately qualified. The interface assembler checks
-that their complete logical theories and adapters agree, while retaining
-distinct execution/proof identities. The engine interface denotes one fixed
-deployed implementation; this comparison does not prove numerical equality
-between configurations. Tile selection remains outside the engine theorem.
+Each alternative has a separate qualification, execution identity and proof
+identity. The interface generator checks that their logical theories and
+adapters agree. The engine theorem fixes one implementation. It makes no
+claim that different tile choices produce equal numerical results.
 
-## Residual trust
+## What remains trusted
 
-The Python analyzer, translation, and raw exporter remain trusted. Tensor
-floating-point execution is not modeled bit-for-bit in Z3: congruent ordered
-operations plus equal dependencies support a trusted semantic argument.
-Physical tensor/object correspondence, non-aliasing, allocation, source-to-launch
-correspondence, numeric premises, and compiler/GPU behavior remain external
-obligations.
+The Python analyzer, translation and raw exporter remain trusted. The
+argument for equal floating-point results relies on equal dependencies
+and the same ordered operations. Z3 does not simulate floating-point tensor
+execution bit by bit. The connection to physical tensors, non-aliasing,
+allocation, source and launch correspondence, numerical premises and
+compiler and GPU behavior remain external obligations.
 
-Deployment probes provide bounded empirical evidence, not proofs of these
-obligations. Neither the engine theorem nor this bridge proves model numerical
-correctness, equivalence to a reference implementation, or equivalence between
-fused and unfused model formulations.
+[Backend probes](deployment.md#what-backend-probes-establish) test some
+of these assumptions on a device. They cannot prove them. Neither the
+adapter nor the engine theorem establishes numerical correctness, agreement
+with a reference or equivalence between fused and unfused models.
 
-## Adapter review
+## Reviewing a change
 
-Engine-side tests additionally cover checked adapters, consistently renamed
-bindings, altered geometry, shortened regions, and omitted numeric premises.
-Negative Verus callers must fail for the intended proof obligation; a timeout
-does not establish rejection. Tests and engineering review are not a
-machine-checked soundness proof of the analyzer.
+Start with the [analysis invariants](../kernels/README.md#analysis-review-invariants)
+and focused tests for the producer, exporter and adapter. Check that
+consistent renaming preserves acceptance and that incorrect geometry,
+shortened regions and missing numerical premises fail at the intended
+obligation. A solver timeout leaves a negative test inconclusive.
 
-## Validation
+| Attention test | Coverage |
+| --- | --- |
+| [Composition](../python/tests/test_split_gqa_adapter.py) | Verus proof, invalid variants and CPU layout |
+| [Admission](../python/tests/test_kernel_interface_admission.py) | Missing stages, swapped roles and mismatched receipts |
+| [Metadata](../kernels/tests/runtime/test_fattn_paged_adapter.py) | Invalid offsets, page indices, narrowing and materialized representations |
+| [Split and merge](../kernels/tests/runtime/test_split_gqa.py) | All nine head layouts on CUDA, tolerance against PyTorch math SDPA and bitwise equality across batch and prefix replays |
+| [Graph replay](../kernels/tests/runtime/test_attention_graph.py) | Independent changes to query lengths, KV lengths, page indices and queries for both attention paths |
 
-For a bridge change, first run focused producer, exporter and adapter
-regressions. If generated artifacts change, run `make generate`, regenerate
-the TCB inventory with `python3 scripts/audit/tcb.py` and review the diff.
-Run [`make check`](setup.md#cpu-side-checks) for the full CPU gate. It includes
-whole-crate Verus, compiler/source trust agreement, deployed kernel cases,
-generated freshness, architecture and claim checks, diagnostics and tests.
-The HTTP fixture needs loopback socket access. CUDA tests and optional
-[source-effort accounting](../scripts/effort/README.md) run separately.
+Each stage has its own source digest, proof case and backend probe context.
+When these inputs change, run [`make generate`](setup.md#focused-checks-and-regeneration),
+review the diff and prepare a new deployment bundle. [`make check`](setup.md#cpu-side-checks)
+runs the CPU checks. CUDA tests, the [trusted code inventory](../audit/README.md)
+and [source accounting](../scripts/effort/README.md) run separately.

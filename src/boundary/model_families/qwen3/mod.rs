@@ -1,4 +1,4 @@
-//! Qwen3 projection of the common tensor-runtime boundary.
+//! Connect Qwen3 text weights and runtime operations to the engine.
 
 pub mod deployment;
 pub mod primitives;

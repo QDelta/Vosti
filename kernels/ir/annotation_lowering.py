@@ -1,8 +1,7 @@
-"""Lower typed propositions into the dependency verifier's supported fragment.
+"""Lower typed propositions to the forms the dependency analysis can prove.
 
-The public AST describes logic; these internal schemas describe proof-search
-inputs. Lowering is equivalence-preserving, never a weakening of a premise or
-postcondition. Unsupported connectives/polarities fail before proof or export.
+Each rewrite must preserve the meaning of both premises and conclusions.
+Reject unsupported connectives and polarities before proof or export.
 """
 
 from dataclasses import dataclass, field, fields, is_dataclass

@@ -1,8 +1,8 @@
-"""Small offline attention launch screen; never selects from runtime shapes.
+"""Compare attention configurations on decode, cached extension and prefill.
 
-The same candidate is measured across all three phases. Results are candidate
-evidence only: admission still requires the normal kernel/deployment gates.
-Run under scripts/common/gpu_monitor.py on the reserved idle device.
+Each candidate runs on the same three shapes. The benchmark leaves the
+deployed launch plan unchanged. Use `scripts/common/gpu_monitor.py` to
+record contention during the run.
 """
 from __future__ import annotations
 

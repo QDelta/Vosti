@@ -1,4 +1,4 @@
-"""Fail-closed text-only Llama 3 checkpoint inspection and loading."""
+"""Check the Llama 3 text configuration and load its weights."""
 
 # @kernel-bridge-begin vosti_kernels::llama3_checkpoint_loader
 from __future__ import annotations

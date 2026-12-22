@@ -1,4 +1,4 @@
-"""Gemma 4 binding for the generic deployment qualification workflow."""
+"""Validate Gemma 4 deployments with the shared bundle checks."""
 
 from functools import partial
 

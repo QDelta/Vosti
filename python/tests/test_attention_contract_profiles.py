@@ -31,6 +31,7 @@ class FourNormContractProfileTests(unittest.TestCase):
         inventories, _ = load_registry()
         for family, profiles in (("gemma3", model_profiles), ("gemma4", gemma4_profiles)):
             cases = family_cases(family, inventories[family])
+            models = profiles()
             attention = [(c, constants) for c, constants in cases
                          if c["evidence"] == "conditional_relational_certificate"]
             with self.subTest(family=family):
@@ -39,7 +40,7 @@ class FourNormContractProfileTests(unittest.TestCase):
                 projections = {"linear", "qkv_linear"}
                 tiles = {
                     _projection_tile(launch["wrapper"], launch["config"])
-                    for profile in profiles() for launch in profile["launches"]
+                    for profile in models for launch in profile["launches"]
                     if launch["wrapper"] in projections
                 }
                 self.assertCountEqual(
@@ -47,16 +48,18 @@ class FourNormContractProfileTests(unittest.TestCase):
                      for c, k in cases if c["wrapper"] in projections],
                     tiles,
                 )
-                self.assertEqual(len(cases) - len(tiles), 22 if family == "gemma3" else 24)
-                self.assertEqual(len(attention), 4 if family == "gemma3" else 3)
                 self.assertEqual({c["wrapper"] for c, _ in attention},
                                  {"gqa_split", "paged_attention_swa"})
+                configs = [p["model"] for p in models]
                 split = {(k["PACK"], k["D_HEAD"]) for c, k in cases if c["wrapper"] == "gqa_split"}
-                self.assertEqual(split, {(2, 128), (2, 256)} if family == "gemma3" else {(8, 512), (16, 512)})
+                self.assertEqual(split, {
+                    (m["num_attention_heads"] // m.get("num_global_key_value_heads", m["num_key_value_heads"]),
+                     m.get("global_head_dim", m["head_dim"])) for m in configs
+                })
                 self.assertEqual({k["D_HEAD"] for c, k in cases if c["wrapper"] == "gqa_merge"},
                                  {dim for _, dim in split})
                 self.assertEqual({k["D_HEAD"] for c, k in attention if c["wrapper"] == "paged_attention_swa"},
-                                 {128, 256} if family == "gemma3" else {256})
+                                 {m["head_dim"] for m in configs})
 
     def test_handwritten_semantics_does_not_dispatch_profile_widths(self):
         source = "".join((ROOT / "src/proof/model/four_norm_gated" / name).read_text() for name in

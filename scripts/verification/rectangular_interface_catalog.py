@@ -1,9 +1,8 @@
-"""Geometry-dispatched row interfaces inferred from qualified tensor types.
+"""Select row interfaces by tensor shape. Ignore launch-only constants.
 
-Shape symbols identify semantic geometry; launch-only constants are never
-dispatcher inputs. Alternatives at the SAME geometry must still export the
-same complete raw theory. Dispatch does not assert numerical equivalence of
-different geometries or implementations. Unknown geometry returns None.
+Alternatives for one shape must export the same raw theory. A match
+selects an interface without implying numerical equality across
+implementations. Unknown shapes return None.
 """
 
 from dataclasses import dataclass

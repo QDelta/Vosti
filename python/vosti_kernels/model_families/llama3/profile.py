@@ -1,4 +1,4 @@
-"""Validated declarative scope for exact text-only Llama 3 profiles."""
+"""Map supported Llama 3 configurations to profiles and kernel calls."""
 
 # @kernel-bridge-begin vosti_kernels::llama3_profile_registry
 from __future__ import annotations

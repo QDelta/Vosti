@@ -1,4 +1,4 @@
-"""Durable sequential agent campaigns, with file-backed logs and exit receipts."""
+"""Run agent comparisons sequentially in the background and save logs and exit status."""
 from __future__ import annotations
 
 import argparse
@@ -36,7 +36,7 @@ def run_jobs(root):
             save(root/'receipts'/f'{job["mode"]}-exited.json', dict(returncode=result.returncode,
                 started_unix_s=started, finished_unix_s=time.time()))
             if result.returncode:
-                raise RuntimeError(f'{job["mode"]} exited {result.returncode}; remaining modes not started')
+                raise RuntimeError(f'{job["mode"]} exited {result.returncode}. No further modes started.')
             output = Path(job['output'])
             for name in ['inference-complete.json','grading-complete.json','summary/measurements.json']:
                 if not (output/name).is_file():

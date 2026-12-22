@@ -1,4 +1,4 @@
-"""Prepare an unsealed backend-qualification candidate for Llama 3."""
+"""Prepare an unsealed deployment candidate for Llama 3."""
 
 from __future__ import annotations
 

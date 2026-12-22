@@ -1,4 +1,4 @@
-//! Llama 3 projection of the common dense-SwiGLU tensor boundary.
+//! Connect Llama 3 text weights and runtime operations to the engine.
 
 pub mod deployment;
 pub mod primitives;

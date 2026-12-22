@@ -1,15 +1,10 @@
-// Concrete cache-scheduler facade and step-plan materialization.
+// The cache scheduler admits requests, plans mixed prefill and decode
+// batches, and commits each step. New requests enter between steps.
+// Memory pressure triggers page reclamation without request preemption.
 //
-// Scheduler representation, queue mechanics, stable-boundary invariants,
-// eviction policy, and executable transitions live in the focused child
-// modules below. Public types, specs, and lemmas are re-exported here so the
-// engine and refinement layers retain one stable `cache_scheduler::*` surface.
-//
-// Request bootstrapping, allocation/reuse, mixed prefill/decode planning,
-// append/deallocate, and commit are fully verified real exec bodies.  See
-// `README.md` for feature scope (dynamic arrivals are stable-boundary
-// events; there is still no preemption, and pressure reclamation is
-// driven by vLLM-style intrusive availability queues rather than LRU).
+// The child modules implement the queues, prefix lookup and state
+// transitions. The engine and refinement proofs use the types, predicates
+// and lemmas re-exported here. See `docs/prefix-cache.md` for the invariants.
 
 use crate::proof::tensor::geometry::*;
 use crate::exec::request_state::*;
@@ -178,9 +173,8 @@ pub proof fn lemma_live_request_step_ready_implies_plan_ready(
     }
 }
 
-// Plan tensor-shape facts (2026-08-05): query-token bookkeeping ties
-// cu_seqlens_q to the input rows.  Consumed by the engine's verified
-// `step_core` (previously supplied on trust by the external_body `step`).
+// The cumulative query lengths partition the input rows. `step_core`
+// uses this correspondence when it constructs the forward pass.
 pub open spec fn step_plan_shape_ok(plan: &StepPlan) -> bool {
     plan.sample_mask@.len() == plan.scheduled_ids@.len()
     && plan.input_ids_repr@.len() == plan.positions_repr@.len()

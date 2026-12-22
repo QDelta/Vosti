@@ -1,35 +1,28 @@
-"""Typed annotation AST and parser for named proof goals.
+"""Parse named `@verif` goals in a Triton kernel's prologue.
 
-Relational goals use left/right executions. Exact-effect goals instead use
-before/after tensor states of one execution and may require dtype(x) == dtype(y).
-These are ordinary terms/region references inside the same proposition AST;
-each verifier explicitly rejects the other path's unsupported constructs.
+Relational goals compare `left` and `right` executions. Exact-effect goals
+refer to tensors `before` and `after` one execution and can require equal
+element types. Both use the same syntax tree. Each verifier checks which
+constructs it supports. The translator handles `@params` and `@grid`.
 
-Kernel interface metadata lives in the separate ``@params`` and ``@grid``
-blocks parsed by :mod:`ir.translate`.  This module parses one or more named
-``@verif`` proof goals from the same Triton kernel prologue:
+The goal in `triton_kernels/matmul.py` compares row `x` with a single-row run.
 
-    # @verif(batch_projection,
+    # @verif(batch_invariance,
     #   same(N, K),
     #   pre(
-    #   right(M) == 1,
-    #   M > 0, N > 0, K > 0,
-    #   x >= 0, x < left(M),
-    #   forall(i, j, implies(i < j, left(cu)[i] < left(cu)[j])),
-    #   left(a)[x:x+1, 0:K] == right(a)[0:1, 0:K],
-    #   left(k)[...] == right(k)[...] given pi,
-    # )
+    #     right(M) == 1,
+    #     x >= 0, x < left(M),
+    #     left(a)[x:x+1, 0:K] == right(a)[0:1, 0:K],
+    #     left(b)[0:K, 0:N] == right(b)[0:K, 0:N],
     #   ),
     #   post(
-    #   left(c)[x:x+1, 0:N] == right(c)[0:1, 0:N]
+    #     left(c)[x:x+1, 0:N] == right(c)[0:1, 0:N]
     #   ),
-    #   singleton(bi left=x right=0),
     # )
 
-Scalar variables listed in ``same(...)`` are shared between left and right
-(left(X) == right(X)). Tensor parameters in @same denote whole-tensor value
-equality and should be reserved for genuinely shared immutable buffers.
-Within ``pre(...)`` and ``post(...)``, they must be written as bare names (X), not left(X) or right(X).
+Use bare names for parameters declared in `same(...)`. A shared scalar
+has the same value in both runs. Sharing a tensor requires equality of
+the entire tensor, so reserve this form for shared immutable buffers.
 """
 
 from __future__ import annotations
@@ -47,13 +40,13 @@ import re
 
 @dataclass(frozen=True)
 class Left:
-    """Reference to the left version of a kernel parameter: left(M)."""
+    """A kernel parameter in the left execution, such as `left(M)`."""
     name: str
 
 
 @dataclass(frozen=True)
 class Right:
-    """Reference to the right version of a kernel parameter: right(M)."""
+    """A kernel parameter in the right execution, such as `right(M)`."""
     name: str
 
 
@@ -71,13 +64,13 @@ class After:
 
 @dataclass(frozen=True)
 class DTypeOf:
-    """The physical element dtype of a tensor parameter (not an integer)."""
+    """The physical element type of a tensor parameter."""
     name: str
 
 
 @dataclass(frozen=True)
 class FreeVar:
-    """A free variable not specific to left/right: x."""
+    """A free variable such as the row index `x`."""
     name: str
 
 
@@ -186,7 +179,7 @@ class SingletonSpec:
 
 @dataclass
 class RelationalProofGoal:
-    """One named theorem (historical class name shared by both proof paths)."""
+    """One named goal for either relational or exact-effect verification."""
     name: str
     pre_conditions: list[Prop]
     post_conditions: list[Prop]
@@ -876,7 +869,7 @@ def _parse_verif_goal_text(text: str) -> RelationalProofGoal:
 def parse_verif_goals(
     source: str, kernel_name: str | None = None
 ) -> tuple[RelationalProofGoal, ...]:
-    """Parse all named relational goals preceding one Triton kernel."""
+    """Parse all named proof goals preceding one Triton kernel."""
 
     legacy_tags = (
         "same",

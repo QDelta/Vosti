@@ -1,4 +1,4 @@
-"""Run selected available report rows; keep all 14 rows visible in the manifest."""
+"""Run selected configurations and list all 14 report rows in the manifest."""
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 import argparse

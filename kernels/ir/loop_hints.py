@@ -1,9 +1,8 @@
-"""Narrow compiler-only loop hints that preserve the ordered recurrence.
+"""Validate unroll hints that leave the ordered recurrence intact.
 
-Every possible result must be a positive integer literal. A conditional may
-test only equality of a declared constexpr parameter and an integer literal;
-runtime dimensions, loads, calls, arithmetic and arbitrary flags are excluded.
-The backend still owns faithful lowering of these compiler scheduling hints.
+Every branch must yield a positive integer literal. A condition may only
+compare a declared constexpr parameter with an integer literal for equality.
+The backend must preserve the recurrence when applying the hint.
 """
 from __future__ import annotations
 

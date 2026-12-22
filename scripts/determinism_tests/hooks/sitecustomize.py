@@ -1,9 +1,7 @@
-"""Install test-only logit and KV observers in engine Python workers.
+"""Install test observers for logits and KV writes when a Python worker starts.
 
-This directory is prepended to ``PYTHONPATH`` only by the determinism suite.
-Python imports ``sitecustomize`` during interpreter startup, which makes the
-patch survive process-spawn boundaries without modifying either installed
-engine or the Vosti kernel package.
+The harness adds this directory to PYTHONPATH so spawned processes inherit
+the observers without edits to the installed engine or kernels.
 """
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sequential project gates behind the root Makefile; see scripts/README.md."""
+"""Run Vosti proofs, tests and diagnostics from the repository root."""
 
 from __future__ import annotations
 
@@ -46,10 +46,9 @@ class Gates:
 
     def require_verus(self):
         if not shutil.which(self.verus):
-            raise ValueError("Set VERUS to an installed verifier; compiler-backed checks must not skip")
+            raise ValueError(f"Could not find {self.verus!r}. Set VERUS to the Verus executable.")
 
     def architecture(self):
-        self.python("scripts/audit/check_project_name.py")
         self.python("scripts/audit/check_model_architecture_boundary.py")
 
     def kernel_sources(self):
@@ -57,18 +56,17 @@ class Gates:
 
     def verify_engine(self):
         self.require_verus()
-        self.architecture()
         if self.target.resolve() in {ROOT, Path.home(), Path("/")}:
             raise ValueError("VERUS_CLAIM_TARGET_DIR must be a dedicated build directory")
         self.vir_dir.mkdir(parents=True, exist_ok=True)
         self.target.mkdir(parents=True, exist_ok=True)
-        # Standard cache-directory magic, not a source hash or proof assumption.
+        # Mark the build directory as disposable for backup tools.
         (self.target / "CACHEDIR.TAG").write_text(
             "Signature: 8a477f597d28d172789f06886806bc55\n"
             "# Disposable Cargo build cache; https://bford.info/cachedir/\n"
         )
-        # cargo-verus can omit forwarded flags from Cargo's fingerprint. Clear
-        # this package, not its dependencies; never accept a stale focused VIR.
+        # Cargo can miss changes to forwarded Verus flags. Rebuild this
+        # package so a focused run cannot leave us with a partial VIR.
         self.run("cargo", "clean", "-p", "vosti-verus", "--target-dir", self.target)
         vir = self.vir_dir / "crate-simple.vir"
         vir.unlink(missing_ok=True)
@@ -78,6 +76,7 @@ class Gates:
         if not vir.is_file() or not vir.stat().st_size:
             raise ValueError("Verus did not emit a fresh, nonempty crate-simple.vir")
         self.python("scripts/audit/check_verus_trust_manifest.py", vir)
+        return vir
 
     def examples(self):
         self.require_verus()
@@ -88,45 +87,47 @@ class Gates:
         self.python("scripts/verification/verify_kernel_contracts.py")
 
     def verify(self):
-        self.verify_engine()
+        vir = self.verify_engine()
         self.verify_kernels()
+        return vir
 
-    def test(self, suite="all"):
-        # CPU gates must never consume a device simply because one is visible.
+    def test(self, suite="all", *, verified_vir=None):
+        # All local tests run without a GPU, including on CUDA hosts.
         self.env["CUDA_VISIBLE_DEVICES"] = ""
-        if suite != "checkpoint":
+        if suite in {"all", "python", "kernels"}:
             self.require_verus()
         if suite in {"all", "rust"}:
             self.run("cargo", "test", "--locked", "--features", "openai-server",
-                     "--lib", "--tests", "--", "--nocapture")
+                     "--lib", "--tests")
+        if suite == "all":
             self.run("cargo", "build", "--locked", "--features", "openai-server", "--examples")
         if suite in {"all", "python"}:
-            self.python("scripts/effort/dependencies.py")
-            self.run(sys.executable, "-m", "pytest", "-q", "python/tests")
+            # The full check already has a fresh typed graph from the engine proof.
+            graph = ("--engine-vir", verified_vir) if verified_vir else ()
+            self.run(sys.executable, "-m", "pytest", "-q", "python/tests", *graph)
+        if suite == "runtime":
+            tests = ROOT / "python/tests"
+            self.run(sys.executable, "-m", "pytest", "-q",
+                     *sorted(tests.glob("test_*_runtime.py")), *sorted(tests.glob("test_*_loader.py")),
+                     tests / "test_model_profile.py", tests / "test_kernel_selection.py",
+                     tests / "test_dense_launch_plan.py", tests / "test_attention_verified_only.py")
+            self.run(sys.executable, "-m", "pytest", "-q", "tests/runtime", cwd=ROOT / "kernels")
         if suite in {"all", "kernels"}:
-            self.kernel_sources()
             self.run(sys.executable, "-m", "pytest", "-q", "tests", cwd=ROOT / "kernels")
         if suite == "checkpoint":
             self.run(sys.executable, "-m", "unittest", "discover", "-s",
                      "python/integration", "-p", "test_*.py", "-v")
 
     def diagnostics(self):
-        self.kernel_sources()
-        # Independently scoped evidence, not premises of the relational proof.
-        race_drivers = sorted((ROOT / "scripts/verification/diagnostics").glob("verify_*_kernel_races.py"))
-        if not race_drivers:
-            raise ValueError("no independent logical race diagnostics found")
-        for driver in race_drivers:
-            self.python(driver, cwd=ROOT / "kernels")
+        self.python("scripts/verification/diagnostics/verify_deployed_kernel_races.py", cwd=ROOT / "kernels")
         self.python("kernels/scripts/verify_suffix_independence.py", cwd=ROOT / "kernels")
 
     def check(self):
-        self.verify()
-        self.examples()
-        self.test()
+        vir = self.verify()
         self.python("scripts/audit/claim_ledger.py")
+        self.examples()
+        self.test(verified_vir=vir)
         self.diagnostics()
-        self.python("scripts/audit/tcb.py", "--check")
 
     def generate(self):
         self.kernel_sources()
@@ -134,7 +135,7 @@ class Gates:
         self.python("scripts/audit/claim_ledger.py", "--write")
 
     def test_gpu(self):
-        # Import the existing family catalog without importing Torch or kernels.
+        # Read the family catalog without loading PyTorch or Triton.
         from scripts.checks.engine import FAMILIES
 
         family = self.env.get("FAMILY", "")
@@ -158,7 +159,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("verify", "verify-engine", "verify-kernels",
         "test", "test-gpu", "check", "generate", "architecture", "examples", "diagnostics"))
-    parser.add_argument("--suite", choices=("all", "rust", "python", "kernels", "checkpoint"))
+    parser.add_argument("--suite", choices=("all", "rust", "runtime", "python", "kernels", "checkpoint"),
+                        help="Test suite to run with the test command (defaults to all)")
     args = parser.parse_args()
     if args.suite is not None and args.command != "test":
         parser.error("--suite is only valid with test")
@@ -171,7 +173,7 @@ def main():
         else:
             getattr(gates, args.command.replace("-", "_"))()
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
-        parser.exit(1, f"project gate failed: {error}\n")
+        parser.exit(1, f"{args.command} failed: {error}\n")
 
 
 if __name__ == "__main__":

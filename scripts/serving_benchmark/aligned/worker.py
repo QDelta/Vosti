@@ -1,4 +1,4 @@
-"""One exclusive-GPU aligned trial, with owned-process teardown on failure."""
+"""Run one controlled phase trial on an idle GPU and stop its workers on failure."""
 import argparse
 import asyncio
 import json

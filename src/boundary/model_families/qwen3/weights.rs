@@ -1,4 +1,4 @@
-//! Qwen3-owned physical weight roles and their semantic projection.
+//! Map physical Qwen3 weights to their roles in the model proof.
 
 use crate::model_config::ModelArchitecture;
 use crate::boundary::model_families::qwen3::config::Qwen3Config;

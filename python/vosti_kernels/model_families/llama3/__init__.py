@@ -1,1 +1,1 @@
-"""Text-only Llama 3 model-family boundary."""
+"""Llama 3 text inference, from checkpoint loading to kernel launches."""

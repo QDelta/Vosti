@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-"""Prove, empirically qualify, and seal one supported model deployment.
-
-Hardware/compiler facts are observed, not command-line inputs. A sealed bundle
-is not engine reachable until the checked deployment assembler accepts it.
+"""Verify the selected kernel cases, run CUDA probes and seal a deployment bundle.
+The engine checks the bundle against the model and runtime at startup.
 """
 
 import argparse
@@ -35,15 +33,15 @@ def preparation_architecture(family: str):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--family", required=True, choices=supported_families())
-    parser.add_argument("model", help="local checkpoint directory")
-    parser.add_argument("--output", type=Path, required=True, help="new or empty output directory")
+    parser.add_argument("model", help="Local checkpoint directory containing config.json and weights")
+    parser.add_argument("--output", type=Path, required=True, help="New or empty directory for the bundle and probe report")
     args = parser.parse_args(argv)
 
     from scripts.deployment.common import prepare_and_seal_deployment
 
     bundle = prepare_and_seal_deployment(preparation_architecture(args.family), args.model, args.output)
     candidate = bundle["candidate"]
-    print(f"[QUALIFIED, NOT ENGINE REACHABLE] {candidate['model']['catalog_name']}")
+    print(f"[QUALIFIED] {candidate['model']['catalog_name']} (the engine checks the bundle at startup)")
     print(f"[STATIC DEPLOYMENT] {args.output.resolve() / 'deployment.json'}")
     print(f"[BACKEND PROBES] {len(bundle['report']['results'])} passed on "
           f"{candidate['environment']['devices'][0]['name']}")

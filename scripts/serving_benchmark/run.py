@@ -404,13 +404,12 @@ async def async_main(args: argparse.Namespace) -> dict:
             "server_tokenization": "included",
             "server_detokenization": "included",
             "time_to_first_token": (
-                "request send start to first visible output SSE event"
+                "from sending the request to the first SSE event with text or token IDs"
             ),
             "inter_output_event_latency": (
-                "between visible output SSE events; an event may represent "
-                "zero, one, or multiple generated tokens"
+                "time between consecutive output events. Each event can carry several tokens."
             ),
-            "end_to_end": "request send start to completed SSE stream",
+            "end_to_end": "from sending the request to the end of the SSE stream",
         },
         "warmup": warmup_result,
         "server_metrics_before": metrics_before,
@@ -421,7 +420,7 @@ async def async_main(args: argparse.Namespace) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--engine-label", required=True)
     parser.add_argument("--endpoint", choices=("completions", "chat"), default="completions")
@@ -430,14 +429,14 @@ def main() -> None:
     parser.add_argument("--workload", type=Path, required=True)
     parser.add_argument("--warmup-workload", type=Path)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--request-rate", type=float, required=True)
-    parser.add_argument("--warmup-request-rate", type=float)
+    parser.add_argument("--request-rate", type=float, required=True, help="Offered requests per second.")
+    parser.add_argument("--warmup-request-rate", type=float, help="Defaults to --request-rate.")
     parser.add_argument("--arrival-process", choices=("poisson", "constant"), default="poisson")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-requests", type=int)
     parser.add_argument("--max-warmup-requests", type=int)
     parser.add_argument("--max-connections", type=int, default=1024)
-    parser.add_argument("--timeout", type=float, default=3600.0)
+    parser.add_argument("--timeout", type=float, default=3600.0, help="HTTP timeout in seconds.")
     parser.add_argument("--settle-seconds", type=float, default=1.0)
     parser.add_argument("--api-key")
     args = parser.parse_args()

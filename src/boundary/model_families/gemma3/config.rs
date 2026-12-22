@@ -1,4 +1,4 @@
-//! Gemma3 checkpoint configuration and its fixed numerical identities.
+//! Gemma 3 checkpoint configuration and fixed numerical parameters.
 
 use crate::model_config::{DenseGeometry, FloatParameterBits};
 use vstd::prelude::*;

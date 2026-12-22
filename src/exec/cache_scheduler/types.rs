@@ -12,26 +12,18 @@ use vstd::prelude::*;
 
 verus! {
 
-// Step mode for a batched forward.  `Mixed` (2026-08-06, continuous
-// batching) marks a plan whose cu-partition carries both decode rows
-// (q_len 1) and prefill rows (q_len == k_len == prompt len) in one batch;
-// downstream semantics flows entirely through cu_seqlens_q/k, so the mode
-// is informational.
+// `Mixed` means one batch includes both decode and prefill rows. The
+// mode is descriptive. Cumulative query and key lengths determine which
+// rows to execute. Cached tokens contribute to the key length only.
 pub enum StepMode {
     Prefill,
     Decode,
     Mixed,
 }
 
-// ---------------------------------------------------------------------------
-// Datatypes (verbatim from Dafny shape).
-// ---------------------------------------------------------------------------
-
-// Exec-friendly: `tokens` is `Vec<TokenId>` so the kernel materializers
-// can read it; `refcount`, `hash_value`, and prefix provenance are executable
-// metadata.  A registered prompt page records its one-based logical depth and
-// exact physical predecessor.  Reuse checks this chain, so rolling-hash
-// collisions cannot splice a page into a different attention context.
+// A published page records its tokens, one-based depth and physical
+// predecessor. Reuse checks the entire chain. A hash collision alone
+// can never match pages from different attention contexts.
 pub struct BlockEntry {
     pub tokens: Vec<TokenId>,
     pub refcount: u64,
@@ -93,11 +85,8 @@ pub struct SampleResult {
 pub type SampleResults = HashMapWithView<u64, SampleResult>;
 pub type EmittedTokens = HashMapWithView<u64, TokenId>;
 
-// ---------------------------------------------------------------------------
-// StepPlan — the per-step bundle of input tensors + ghost reprs that the
-// engine hands to model_forward.  All tensors here are FRESH per-step
-// allocations; reprs are produced by `Plan` and consumed by `Commit`.
-// ---------------------------------------------------------------------------
+// Each plan contains fresh input tensors for `model_forward` and
+// their mathematical representations for the step proof.
 
 pub struct StepPlan {
     pub scheduled_ids: Vec<RequestId>,
@@ -133,13 +122,8 @@ pub tracked struct StepPlanPerms {
     pub tracked cu_seqlens_k: RT::TensorPerm,
 }
 
-// ---------------------------------------------------------------------------
-// CacheScheduler — concrete scheduler/cache state.  Heap class in Dafny;
-// here it's a struct with exec-mutable HashMapWithView / Vec fields.
-// Specs read via the View (`cs.blocks@`, etc.) — same Map<u64, _> shape
-// the predicates expect.
-// ---------------------------------------------------------------------------
-
+// The scheduler updates the maps and queues in place. Specifications
+// read their mathematical views, such as `cs.blocks@`.
 pub struct CacheScheduler {
     pub config: SchedulerConfig,
     // Total number of physical blocks the cache was provisioned with.

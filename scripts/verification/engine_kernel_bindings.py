@@ -1,8 +1,7 @@
-"""Declarative bindings for Vosti's current kernel interfaces.
+"""Map Vosti's kernel interfaces to engine identifiers.
 
-Identifier spellings belong here, at the engine boundary, not in generic
-analysis or adapter rules. These declarations supply no propositions or axioms;
-all generated adapters still require Verus checking against qualified artifacts.
+These bindings supply names only. Verus checks the generated adapters
+against the qualified contracts.
 """
 
 from dataclasses import dataclass, replace

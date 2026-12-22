@@ -4,6 +4,15 @@ from unittest.mock import AsyncMock, patch
 from scripts.serving_benchmark import profile_decode
 
 
+def test_diagnostic_only_attributes_clean_sources_to_commits(tmp_path):
+    with patch.object(profile_decode.subprocess, 'check_output', side_effect=['abc\n', b'']):
+        assert profile_decode.profile_source(tmp_path) == dict(source='abc', base_revision='abc', dirty=False)
+    with patch.object(profile_decode.subprocess, 'check_output', side_effect=['abc\n', b' M model.rs']):
+        assert profile_decode.profile_source(tmp_path) == dict(source=None, base_revision='abc', dirty=True)
+    with patch.object(profile_decode.subprocess, 'check_output', side_effect=FileNotFoundError):
+        assert profile_decode.profile_source(tmp_path) == dict(source=None, base_revision=None, dirty=None)
+
+
 class ProfileWaveTests(unittest.IsolatedAsyncioTestCase):
     async def test_preserves_prompt_usage_geometry(self):
         prompts = [dict(prompt='first', prompt_tokens=8192), dict(prompt='second', prompt_tokens=8193)]

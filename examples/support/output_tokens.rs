@@ -1,5 +1,4 @@
-// Architecture-neutral output-token record shared by executable Engine
-// examples and their GPU smoke harness.
+// Output token records shared by the engine examples and GPU tests.
 
 use std::path::Path;
 

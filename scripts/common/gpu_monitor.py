@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Run a benchmark while recording GPU telemetry and process contention.
+"""Monitor GPU activity and process ownership during a benchmark.
 
-The selected GPU must be idle before launch.  While the child process runs,
-GPU metrics and compute-process ancestry are sampled once per second.  If a
-process outside the benchmark's process tree appears, the benchmark process
-group is terminated and the record is marked invalid.
+The selected GPU must be idle at launch unless a correctness run explicitly
+allows other workers in its group. The monitor samples usage and process
+ancestry once per second by default. If an unrelated process appears, it stops the
+benchmark process group and marks the run invalid.
 """
 
 from __future__ import annotations
@@ -388,12 +388,12 @@ def telemetry_status(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--gpu-index", type=int, required=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--gpu-index", type=int, required=True, help="Physical GPU index to monitor")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--interval", type=float, default=1.0)
-    parser.add_argument('--cohort-root', help='Correctness tests only: permit peers descended from this PID:START_TICKS')
-    parser.add_argument("command", nargs=argparse.REMAINDER)
+    parser.add_argument("--interval", type=float, default=1.0, help="Sampling interval in seconds (default 1)")
+    parser.add_argument('--cohort-root', help='Allow peer processes under PID:START_TICKS for correctness tests only')
+    parser.add_argument("command", nargs=argparse.REMAINDER, help="Benchmark command to run after --")
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:

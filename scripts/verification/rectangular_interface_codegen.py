@@ -1,9 +1,7 @@
-"""Infer checked row adapters directly from qualified typed kernel contracts.
+"""Infer row adapters from qualified kernel contracts.
 
-No model family, wrapper, engine semantic function, or manually named theorem
-binding is input. Static alternatives must export the same complete raw theory
-and checked adapter. The resulting row map denotes ONE deployed implementation,
-not equality between implementations. Rendering alone is not Verus verification.
+Alternatives must export the same raw theory and adapter. The row map
+describes one deployed implementation. Verus checks the generated proof.
 """
 
 from dataclasses import dataclass

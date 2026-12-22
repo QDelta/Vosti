@@ -468,9 +468,9 @@ impl CacheScheduler {
             final(out)@.contains_key(rid),
             final(out)@[rid] == sample.token,
             final(out)@ == old(out)@.insert(rid, sample.token),
-            // Per-rid evolution (2026-08-05): rid's own state takes the FULL
-            // machine transition (append `sample` via the machine step), or is
-            // removed if it finished; non-live rid leaves the map unchanged.
+            // For a live request, append the sample and update the machine
+            // state or remove the request if it finishes. An absent request
+            // leaves the map unchanged.
             old(self).live_requests@.contains_key(rid) ==> ({
                 let pre = old(self).live_requests@[rid];
                 if should_finish_after_append(pre, sample.token) {
@@ -519,9 +519,8 @@ impl CacheScheduler {
                         && final(self).blocks@[t].hash_value
                             == old(self).blocks@[t].hash_value
                 },
-            // Residency evolution: bystanders keep their
-            // residency verbatim; the domain only shrinks; a surviving
-            // committed request's block table EXTENDS its old one.
+            // Other residencies stay unchanged. A surviving request keeps
+            // its old block table as a prefix.
             forall|other: RequestId|
                 other != rid && #[trigger] old(self).request_residency@.contains_key(other)
                 ==> final(self).request_residency@.contains_key(other)

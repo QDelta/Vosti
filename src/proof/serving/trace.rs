@@ -1,6 +1,6 @@
-//! Lossless whole-execution assembly and reconstruction at the engine
-//! API boundary. Registry well-formedness is proved from the accepted-ID ledger,
-//! not imposed as an extra restriction on actual executions.
+//! Assemble a complete execution from engine events and reconstruct its
+//! steps. The accepted-ID ledger establishes registry well-formedness
+//! without an extra assumption on executions.
 
 use crate::exec::cache_scheduler as CS;
 use crate::exec::engine::{self, Engine};

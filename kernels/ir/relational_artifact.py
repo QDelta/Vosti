@@ -1,11 +1,8 @@
-"""Canonical artifact for the unified relational analysis.
+"""Serialize the typed theorem and evidence for a relational proof.
 
-This is a serialization of the typed objects used by that analysis, not a new
-IR, a diagnostic-text parser, or an independently checkable solver proof. The
-closed node inventory prevents new IR/evidence fields from silently escaping
-review. Raw Verus and projection consumers accept its exact theorem only when
-they can preserve every additional condition. Production batch and selected-row
-catalogs consume this artifact through the qualified relational verifier.
+Reject unknown nodes and fields so that new evidence cannot disappear
+from the record. Verus and projection consumers must preserve every
+condition on the theorem. The record relies on the verifier's solver calls.
 """
 
 from __future__ import annotations

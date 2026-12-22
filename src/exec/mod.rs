@@ -1,8 +1,7 @@
-//! Verified executable implementation.
+//! The serving engine, scheduler, cache updates and model execution.
 //!
-//! Mutation, scheduling, model-forward orchestration, and the serving engine
-//! live here. External contracts used by this code are owned by `boundary`;
-//! refinement and semantic arguments are owned by `proof`.
+//! See `boundary` for the contracts of external calls and `proof` for
+//! the refinement to independent requests.
 
 pub mod cache_scheduler;
 pub mod engine;

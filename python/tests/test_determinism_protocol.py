@@ -48,6 +48,11 @@ from scripts.determinism_tests.vosti_worker import (
 
 
 class DeterminismProtocolTests(unittest.TestCase):
+    def test_native_and_baseline_workers_are_distinct(self):
+        configs = {config.key: config for config in ALL_EXECUTION_CONFIGS}
+        self.assertEqual(configs["vosti-padded-graph"].engine, "vosti")
+        self.assertEqual(configs["vllm-fast-auto"].engine, "vllm")
+
     def test_catalog_matrix_has_588_relations(self):
         matrix = logical_matrix()
         self.assertEqual(len(matrix), 588)

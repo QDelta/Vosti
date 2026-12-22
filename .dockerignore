@@ -1,4 +1,4 @@
-# Only environment inputs enter the image; no Git history, weights, or results.
+# Send only the files needed to build the environment.
 **
 !Dockerfile
 !.dockerignore

@@ -1,8 +1,8 @@
-//! Audited trust boundary and checked adapters for external execution.
+//! External contracts and their checked adapters.
 //!
-//! Every Verus `external_body`/uninterpreted declaration in the crate is
-//! defined below this directory. Checked lemmas and wrappers may live beside
-//! the declaration they constrain, but proof claims never originate here.
+//! All Verus `external_body` and uninterpreted declarations live here.
+//! Checked wrappers and lemmas sit beside the assumptions they use.
+//! The engine's determinism theorem lives in `proof`.
 
 pub mod backend_certificates;
 pub mod attention_operator;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print or materialize the agreed cross-engine determinism matrix."""
+"""Print or save the cross-engine determinism test matrix."""
 
 from __future__ import annotations
 

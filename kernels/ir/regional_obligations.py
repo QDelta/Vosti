@@ -1,7 +1,4 @@
-"""Shared regional SMT obligations used by the unified relational analysis.
-
-This module does not prepare source goals or issue proof artifacts.
-"""
+"""Build and check the regional SMT obligations in a relational proof."""
 from dataclasses import dataclass, field
 from collections.abc import Sequence
 from . import (

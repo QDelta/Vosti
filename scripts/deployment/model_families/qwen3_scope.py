@@ -1,4 +1,4 @@
-"""Qwen3 policy adapter for the architecture-neutral dense kernel scope."""
+"""Select dense kernel cases for Qwen3 profiles."""
 
 from __future__ import annotations
 

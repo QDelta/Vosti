@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-"""Verify one annotated Triton kernel and emit its raw Verus contract.
+"""Verify an annotated Triton kernel and export its raw Verus contract.
 
-Example:
-    python scripts/transpile_verus_contract.py \
-        triton_kernels/silu_mul.py silu_mul_kernel \
-        --constant BLOCK_M=1 --constant BLOCK_N=4096
-
-The command emits nothing unless the kernel proof succeeds.  Its output is the
-framework-neutral raw domain/post/singleton surface; a consumer still needs a
-checked representation adapter and a source-bound imported kernel theorem.
+The export preserves the premises and conclusions for one specialization.
+The engine still needs a checked adapter that connects its tensors to the
+exported execution. See kernels/README.md for a standalone example.
 """
 
 from __future__ import annotations
@@ -50,26 +45,27 @@ def _constant(value: str) -> tuple[str, int | float | bool]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("source", type=Path)
-    parser.add_argument("kernel")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path, help="Python file containing the annotated Triton kernel")
+    parser.add_argument("kernel", help="Name of the kernel function")
     parser.add_argument(
         "--constant",
         action="append",
         default=[],
         type=_constant,
         metavar="NAME=JSON_VALUE",
+        help="Specialize one constant. Repeat for each constant.",
     )
     parser.add_argument("--symbol-prefix")
     parser.add_argument("--goal", action="append",
-                        help="named annotation goal; repeat to share one execution model")
+                        help="Select a named goal. Repeat to share one execution model across goals.")
     parser.add_argument(
         "--standalone",
         action="store_true",
-        help="wrap the fragment in a minimal Verus module for syntax checking",
+        help="Wrap the fragment in a minimal Verus module for syntax checking",
     )
-    parser.add_argument("--output", type=Path)
-    parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--output", type=Path, help="Write Verus source here instead of printing it")
+    parser.add_argument("--manifest", type=Path, help="Also save the JSON contract manifest")
     args = parser.parse_args()
 
     constants: dict[str, int | float | bool] = {}

@@ -1,10 +1,4 @@
-"""Text-only Qwen3 checkpoint inspection and weight loading.
-
-This module is intentionally outside the verified core. It loads a local
-Transformers Qwen checkpoint and returns PyTorch tensors that the Rust
-boundary wraps as tensor handles. Runtime qualification is a separate phase
-and has no loader side effect.
-"""
+"""Check the Qwen3 text configuration and load its weights."""
 
 from __future__ import annotations
 

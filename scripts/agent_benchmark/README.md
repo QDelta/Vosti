@@ -1,18 +1,18 @@
-# Live SWE-bench pilot
+# SWE-bench Lite pilot
 
-This benchmark runs an agent on SWE-bench tasks and measures success and latency.
-Unlike the synthetic serving workloads, outputs and tool actions determine
-later prompts, so different engines may perform different amounts of work.
+This pilot measures how often an agent resolves issues and how long it
+takes. Model responses and tool actions shape later prompts, so two
+engines can do different amounts of work on the same issue. Compare
+task outcomes alongside request timings and token counts.
 
-The runner accepts an explicit model, concurrency, and qualified serving mode;
-there is no model-specific launch table. Engine modes run sequentially on the
-selected GPU. Agent v1.17.5 is pinned for its text-based bash protocol, which
-requires no native structured tool calls. The runner uses the existing serving environments.
+The runner uses mini-swe-agent 1.17.5 with its text-based Bash protocol.
+It accepts a model, concurrency and serving modes. Modes run one at a
+time on the selected GPU.
 
 ## Environment
 
-Use a separate Python 3.12 environment and a local Docker daemon. From the
-repository root, with a new environment path outside the checkout:
+Use a local Docker daemon and a separate Python 3.12 environment. From the
+repository root, choose new paths outside the checkout.
 
 ```sh
 export VOSTI_AGENT_ENV=/path/to/new/agent-env
@@ -27,128 +27,151 @@ git clone --branch v1.17.5 --depth 1 https://github.com/SWE-agent/mini-swe-agent
 "$VOSTI_AGENT_ENV/bin/python" -m pytest -q scripts/agent_benchmark/test_protocol.py
 ```
 
-Pass that checkout as `prepare --agent-source`; preparation reads its upstream
-agent configuration and records its commit. Keep the resolved requirements
-with the run, including transitive versions. Recreate that package set with
-`uv pip sync --python ENV/bin/python requirements.txt`. Model servers use the
-separate [baseline/Vosti stack](../../docs/setup.md#optional-baseline-environments),
-not this agent environment. Use the agent interpreter for all commands below.
-Docker image preparation may download large images; inference and grading
-containers retain the isolation restrictions below.
+Keep `requirements.txt` with the run. Recreate the environment with
+`uv pip sync --python ENV/bin/python requirements.txt`. Use the agent
+interpreter for the pilot commands below. Model servers keep their
+[own environments](../../docs/setup.md#optional-baseline-environments).
 
-## Workload
+## Prepare the tasks
 
-`prepare.py` pins the dataset revision, selects issues by seeded SHA256 order,
-and separates agent-visible input from host-only grading data. It preserves the
-upstream SWE-bench prompts, with 40 calls, 2048 output tokens/call, 16384 total
-generated tokens/task, and a 30-minute safety timeout. EOS is enabled.
-Context overflow ends the attempt without engine-specific truncation. These are pilot
-budgets, not the official agent's default configuration or leaderboard scores.
+[`prepare.py`](prepare.py) records the upstream agent commit and configuration
+and pins the SWE-bench Lite test split. It sorts issues by the SHA-256
+digest of `seed:instance_id` and takes the requested count. Filtering by
+difficulty happens before selection. The selection uses no model results.
 
-Agent containers must have no host mounts, GPU access, network access, Docker
-socket, or grading artifacts. Pin image digests, prepare clean base checkouts,
-and keep the same CPU/memory limits across modes. Only problem statements and
-base repositories are inputs: no gold patches, hints, or evaluator test patches.
-Do not modify the upstream agent or engine proofs to accommodate this benchmark.
+Choose the model key and mode ID from a completed
+[serving campaign](../serving_benchmark/README.md). Repeat `--mode` for
+other modes. Image downloads can be large.
 
-Keep failed and budget-exhausted tasks in the attempted count. Report
-resolved/attempted, infrastructure errors, wall time, resolved tasks/hour,
-request latency, and token/cache counts. Preserve trajectories, patches,
-timing records, and source details. Grade patches separately with a unique
-run ID per mode so cached grades cannot be reused for a different patch.
+```sh
+"$VOSTI_AGENT_ENV/bin/python" -m scripts.agent_benchmark.prepare \
+  --agent-source /path/to/new/agent-source --output /path/to/pilot \
+  --model gemma3-4b --mode vosti-padded-graph --seed 42 --count 10 --concurrency 1
+"$VOSTI_AGENT_ENV/bin/python" -m scripts.agent_benchmark.images \
+  --pilot /path/to/pilot
+```
 
-## Detailed performance records
+For an easier subset, add `--difficulty '<15 min fix>'`. To reuse a cached
+split, pass `--dataset-arrow` with its exact `--revision`. Subsets can
+overlap. `images --reuse-from OLD_PILOT` keeps image identities for shared
+tasks. Retain the original artifacts.
 
-Each model call saves its exact request and client-tokenized prompt, incremental
-timestamped SSE events (including partial streams on error), raw output, finish
-reason, server token usage/cache fields, client TTFT, request latency, and TPOT
-estimate. TTFT is first nonempty text arrival; TPOT is first-to-last text arrival
-divided by completion tokens minus one. These are transport-observed metrics,
-not per-token GPU kernel times: a text chunk may combine multiple tokens.
-Raw events allow other definitions to be computed later. Only checkpoint-owned
-terminal EOS strings are removed before parsing agent actions; raw output is preserved.
+### Budgets and isolation
 
-Per-task records retain tool timings, all model calls, total model-request time,
-wall time, and budget/error termination. Mode summaries provide mean/p50/p95/max
-latencies, token throughput, and task throughput over the measured campaign.
-Server counters before/after and exclusive GPU telemetry are also retained.
-Setup, warmup, patch extraction, and grading are not counted as task execution;
-campaign elapsed time also includes dispatch gaps and result persistence.
+| Limit | Pilot setting |
+| --- | ---: |
+| Model calls per task | 40 |
+| Output tokens per call | 2,048 |
+| Generated tokens per task | 16,384 |
+| Task timeout | 30 minutes |
+| Tool timeout | 60 seconds |
+| Container resources | 2 CPUs, 8 GiB |
 
-To select an easier subset, use `prepare --difficulty '<15 min fix>' --seed 42 --count 10`
-with the same pinned `--revision` and cached `--dataset-arrow`. Filtering precedes
-seeded selection; selection never depends on model success. Subsets may overlap.
-`images --reuse-from OLD_PILOT` preserves image identities for overlapping cases;
-retain the original source and artifacts.
-Grading and reference controls cap BLAS/OpenMP threads at two to respect the
-container's two-CPU and PID limits.
+The pilot preserves the upstream prompts and enables EOS. Context overflow
+ends the attempt. These budgets are specific to the pilot. Results are
+unsuitable for leaderboard comparisons.
 
-Inference accounting reports both the union of outstanding request intervals
-(active wall time) and summed request latency (overlapping across sessions).
-The sum is partitioned into time to first text, first-to-last text, trailing
-stream completion, and requests with no visible text. Cached and uncached
-prompt tokens are separated; missing cache statistics are not assumed zero.
-Subsequent decode token counts estimate completion tokens minus one per call.
-Prefill/decode client rate estimates use summed TTFT/generation intervals;
-these include scheduling/transport and are not GPU-only phase throughput.
-Campaign throughput and output tokens per active request wall second are
-reported separately. No synchronizing GPU profiler is enabled in timed runs.
+Give the agent only the problem statement and a clean base repository.
+Keep hints, reference patches, evaluator tests and grades outside the
+agent container. Disable host mounts, networking, GPU access and access
+to the Docker socket. Use pinned images and identical resource limits
+across modes. Grading and reference runs limit BLAS and OpenMP to two
+threads to fit the CPU and process limits.
 
-## Qualified serving replay
+## Replay a qualified serving mode
 
-`python -m scripts.agent_benchmark.campaign --previous-pilot OLD
---serving-campaign QUALIFIED_SERVING --mode MODE --output NEW`
-reuses the exact old issues, agent configuration and image identities against
-one mode from a completed serving campaign. It checks source, packages,
-binaries and telemetry receipts (plus deployment receipts for native serving);
-archives the harness and records an execution lock; then runs inference and
-official grading sequentially. It preserves prior concurrency unless explicitly
-overridden with `--concurrency`. Capacity flags are adjusted consistently for
-each engine without changing the qualified attention backend or mode. A chat
-warmup includes a synthetic system message and checks client/server prompt
-token counts before measured tasks. Baseline launches use a text-only adapter
-prepended to the unmodified checkpoint template: string messages pass through;
-OpenAI text-part arrays are joined without extra separators before rendering.
-This avoids model-visible whitespace changes from content-format autodetection.
-Non-text input is rejected. The adapter is checked against retained prompt
-token IDs and archived alongside the generated template. Each
-invocation requires a fresh output directory; there are no automatic retries.
-Infrastructure-error runs remain diagnostic artifacts, not model-quality scores.
-For SGLang, `--skip-server-warmup` disables its built-in image request for VLM
-checkpoints. Model initialization and CUDA graph capture still run, followed by
-the harness's mandatory text-chat warmup and token-count check before timing.
-Run once per selected mode using the campaign entry point above.
+Run one mode from the serving campaign against the prepared tasks.
+Use a fresh output directory for each invocation.
 
-For a new subset, `prepare.py` requires `--model` and one or more `--mode` flags;
-then pin containers with `images.py`.
+```sh
+"$VOSTI_AGENT_ENV/bin/python" -m scripts.agent_benchmark.campaign \
+  --previous-pilot /path/to/pilot --serving-campaign /path/to/serving-campaign \
+  --mode vosti-padded-graph --output /path/to/new-run
+```
 
-Reports take the model and concurrency from the plan. Keep the executed harness
-archive alongside each run's execution lock. Use the same pinned tasks and
-budgets across modes; keep scores and qualification reports outside the source tree.
+[`campaign.py`](campaign.py) reuses the issues, agent configuration, images
+and concurrency. Override concurrency with `--concurrency`. The runner checks
+source, packages, binaries, telemetry and Vosti deployment records. It
+archives the harness, records the exact inputs and adjusts capacity flags
+while preserving the selected attention backend and mode.
 
-## Durable background execution
+The campaign uses the checkpoint's default template. It checks that one
+sample user prompt produces the same token IDs with the default settings
+and with `enable_thinking=False`. This check covers only that prompt.
+A separate warmup chat with a system message checks that the client and
+server agree on the prompt token count.
 
-For a comparison that must survive terminal closure, use
-`python -m scripts.agent_benchmark.launch --previous-pilot OLD --output NEW
---qualified-mode CAMPAIGN MODE` (repeat the last pair for each mode).
-The launcher returns after recording a detached supervisor PID/start identity.
-Shared process/timing helpers in `scripts/common/` are included in the harness archive.
-The supervisor and each sequential campaign write directly to regular log files;
-neither depends on a terminal reader or `tee` pipe. Optional log viewers can be
-closed safely. Each mode writes start/exit receipts. `complete.json` requires all
-modes to exit successfully with inference, grading and report artifacts present;
-`failed.json` records failures and later modes remain unrun. Source hashes are
-checked before each mode, and each campaign retains its finer-grained locks.
-Failed runs are not automatically retried or resumed.
+Baseline launches
+prepend a [text adapter](text_content.jinja) to the checkpoint's template.
+Strings pass through unchanged. Arrays of text parts join without extra
+separators. The adapter rejects other inputs and is checked against saved
+prompt token IDs. The run stores both the adapter and the resulting template.
+SGLang's `--skip-server-warmup` disables its built-in image request for
+vision-language checkpoints. Initialization, CUDA graph capture and the
+text warmup still run.
+
+Inference finishes before official grading begins. Use a distinct grading
+run ID for each mode to avoid reusing a grade for a different patch.
+
+## Read the results
+
+Report resolved tasks out of all attempts, including failed and exhausted
+attempts. Report infrastructure errors separately and use affected runs
+for diagnosis only. Retain wall time, resolved tasks per hour, request
+latency, token and cache counts, trajectories, patches, server counters,
+GPU telemetry and the harness archive with its execution lock.
+
+- **Model calls.** Each record includes the request, client prompt tokens,
+  timestamped server-sent events (including partial streams on error), raw
+  output, finish reason and server usage. The action parser strips only
+  terminal EOS strings from the checkpoint.
+- **Tasks.** Records include tool timings, calls, summed model latency,
+  wall time and the termination reason. Setup, warmup, patch extraction
+  and grading fall outside task execution.
+- **Modes.** Summaries use the model and concurrency in the plan. They
+  include mean, median, p95 and maximum latency, token throughput and
+  task throughput. Campaign time includes dispatch gaps and result writes.
+
+Time to first token (TTFT) ends at the first nonempty text event. Time per
+output token (TPOT) estimates the interval from first to last text divided
+by the completion token count minus one. A single event can carry several
+tokens. These client measurements include scheduling and transport.
+
+Active request time counts overlapping intervals once. Summed request
+latency counts them once per call and separates time to first text, text
+generation, trailing stream completion and calls without visible text.
+The rate estimates use summed intervals and count subsequent decode tokens
+as completion tokens minus one per call. The report also gives output
+tokens per active second and throughput over the entire campaign.
+Unavailable cache counts stay unknown. Timed runs use no synchronizing
+GPU profiler.
+
+## Run several modes in the background
+
+Repeat `--qualified-mode CAMPAIGN MODE` for each mode.
+
+```sh
+"$VOSTI_AGENT_ENV/bin/python" -m scripts.agent_benchmark.launch \
+  --previous-pilot /path/to/pilot --output /path/to/new-comparison \
+  --qualified-mode /path/to/serving-campaign vosti-padded-graph
+```
+
+The launcher records the detached supervisor's PID and start time. Logs
+go directly to files, so closing the terminal or log viewer is safe. The
+supervisor checks source hashes before each mode and records start and exit
+status. The harness archive includes the shared process and timing helpers.
+
+`complete.json` indicates that every mode finished and produced inference,
+grading and report artifacts. On failure, inspect `failed.json`. Later
+modes remain unrun. There is no automatic retry or resume.
 
 ## Tests
 
-Dependency-free launch and timing regressions run in the normal CPU suite:
+The standard CPU suite includes the launcher and timing regressions.
 
 ```sh
 uv run --locked python -m pytest -q python/tests/test_agent_launch.py python/tests/test_benchmark_common.py
 ```
 
-The remaining `test_protocol.py` checks import the optional `minisweagent` stack.
-Run them explicitly in the configured agent environment; the core test suite
-does not install or require that optional dependency.
+Run [`test_protocol.py`](test_protocol.py) with the optional agent environment
+as shown in [Environment](#environment).

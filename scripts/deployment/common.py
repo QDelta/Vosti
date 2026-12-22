@@ -1,4 +1,4 @@
-"""Architecture-neutral helpers for offline kernel qualification bundles."""
+"""Prepare kernel proofs and deployment bundles for all supported families."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ SealCandidate = Callable[[dict, dict], dict]
 
 @dataclass(frozen=True)
 class DeploymentCandidateArchitecture:
-    """Family inputs needed by the common offline candidate compiler."""
+    """Family-specific inputs for preparing a deployment candidate."""
 
     family_label: str
     candidate_schema: str
@@ -58,7 +58,7 @@ class DeploymentCandidateArchitecture:
 
 @dataclass(frozen=True)
 class DeploymentPreparationArchitecture:
-    """Family policy needed by the common prove/probe/seal operation."""
+    """Family policies for verifying, probing and sealing a deployment."""
 
     family_label: str
     report_schema: str
@@ -78,7 +78,7 @@ def prepare_and_seal_deployment(
     model: str | Path,
     output: str | Path,
 ) -> dict[str, dict]:
-    """Prove, probe, and seal one qualified non-engine deployment bundle."""
+    """Verify the candidate, run backend probes and write the sealed bundle."""
 
     output_path = Path(output).expanduser().resolve()
     if output_path.exists() and any(output_path.iterdir()):
@@ -120,10 +120,10 @@ def prepare_proof_case(
 
 @dataclass(frozen=True)
 class QualifiedKernelCase:
-    """One qualification produces both deployment evidence and raw contracts.
+    """A deployment receipt and the raw contracts from the same verification run.
 
-    Keeping the artifacts avoids reconstructing a theorem from a receipt or
-    rerunning a different producer for the Verus interface.
+    The Verus generator can use the contracts directly without reconstructing
+    a theorem from the receipt or running the proof a second time.
     """
 
     receipt: dict
@@ -139,7 +139,7 @@ def qualify_proof_case(
     constants: dict,
     physical_float_dtypes: Sequence[str],
 ) -> QualifiedKernelCase:
-    """Qualify one exact source execution, with all required named goals."""
+    """Prove all required goals for one kernel specialization."""
 
     source_file = contract["source"]
     kernel_name = contract["kernel"]
@@ -239,7 +239,10 @@ def prepare_deployment_candidate(
     *,
     environment: dict | None = None,
 ) -> dict:
-    """Compile one exact, qualified-but-not-engine-reachable candidate."""
+    """Build a candidate with its proof cases and launch plan.
+
+    The candidate still needs backend probes and a sealed bundle before use.
+    """
 
     model_path = Path(model).expanduser().resolve()
     resolved_config, profile, config_sha256 = architecture.checkpoint_profile(

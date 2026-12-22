@@ -1,9 +1,7 @@
-"""Architecture-neutral primitive implementations for the trusted boundary.
+"""Implement the tensor operations shared by the model families.
 
-The default path keeps small CPU-friendly tensors for unit tests.  A model
-family runtime supplies the qualified implementation and immutable launch
-plan explicitly; the primitive bodies remain shared and do not own family
-geometry.
+A qualified runtime supplies the kernel implementations and fixed launch
+plan. Some operations also support small CPU tensors for unit tests.
 """
 
 from __future__ import annotations

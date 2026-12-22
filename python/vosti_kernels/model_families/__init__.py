@@ -1,1 +1,1 @@
-"""Model-family bindings for the architecture-neutral kernel runtime."""
+"""Connect each model family to the shared kernel runtime."""

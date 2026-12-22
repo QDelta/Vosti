@@ -1,4 +1,4 @@
-"""Expanded single-seed report execution; retain raw evidence and partial cells."""
+"""Run one report seed and keep the raw data even for incomplete results."""
 from dataclasses import asdict
 import json
 from pathlib import Path

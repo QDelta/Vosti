@@ -1,4 +1,4 @@
-"""Shared explicit runtime identity and immutable primitive launch bindings."""
+"""Bind a model runtime to its deployment identity and fixed kernel launches."""
 
 import json
 import os

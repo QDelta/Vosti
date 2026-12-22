@@ -1,4 +1,4 @@
-"""Vosti schedule/cache/graph stress, checked against fresh single requests."""
+"""Compare Vosti schedules, cache reuse and graph replay with fresh single requests."""
 from __future__ import annotations
 
 import argparse

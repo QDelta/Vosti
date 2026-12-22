@@ -1,4 +1,4 @@
-"""Llama 3 policy adapter for the architecture-neutral dense kernel scope."""
+"""Select dense kernel cases for Llama 3 profiles."""
 
 from __future__ import annotations
 

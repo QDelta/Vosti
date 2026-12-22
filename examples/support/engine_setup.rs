@@ -1,4 +1,4 @@
-// Architecture-neutral construction of one qualified, long-lived Engine.
+// Build one long-lived engine for the selected model and deployment.
 
 use vosti_verus::model_config::ModelConfig;
 use pyo3::types::PyAnyMethods;

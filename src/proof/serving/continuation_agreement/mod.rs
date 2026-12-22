@@ -1,7 +1,6 @@
-//! Supplementary agreement of request continuations from invariant-satisfying states.
-//!
-//! This retains the earlier guarantee, including partially generated histories,
-//! without a second system-level determinism predicate or satisfaction theorem.
+//! Continuation agreement for requests that may already have output.
+//! The starting state must satisfy the engine invariant. The public
+//! determinism theorem in `proof` starts at initialization.
 
 pub mod vocabulary;
 pub mod interpretation;

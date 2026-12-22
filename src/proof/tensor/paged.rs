@@ -1,9 +1,7 @@
-//! Checked logical-to-rectangular page-table materialization.
+//! Prove that padding page tables preserves all live cache lookups.
 //!
-//! Shared by full and sliding-window attention, independently of model family.
-//! Padding is a representation operation, not an attention equivalence axiom.
-//! These lemmas are groundwork for the raw attention adapter; they do not yet
-//! replace the production attention imports.
+//! The generated adapters for full and sliding-window attention use these
+//! lemmas to turn variable-length page lists into rectangular kernel inputs.
 
 use crate::{types::{BlockId}, proof::tensor::types::{IntTensor2D, KVCacheLayerRepr}};
 #[cfg(verus_only)]
@@ -24,9 +22,8 @@ pub open spec fn page_table_ids_valid(table: Seq<Seq<BlockId>>, pages: nat) -> b
             (#[trigger] table[row][col]) < pages
 }
 
-// The raw tensor type requires a nonempty rectangular column dimension, even
-// for an empty logical row. This width is ghost representation metadata, not
-// a runtime kernel configuration or a tuning decision.
+// The kernel requires at least one column, even for an empty row.
+// This width describes the proof representation only.
 pub open spec fn page_table_width(table: Seq<Seq<BlockId>>) -> nat
     decreases table.len(),
 {

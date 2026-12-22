@@ -1,85 +1,47 @@
-# Aligned controlled-phase benchmarks
+# Controlled prefill and decode throughput
 
-This opt-in benchmark adapter is separate from the HTTP serving-wave benchmark.
-Four concurrent HTTP requests do not guarantee a physical batch of four. The
-adapter instead gates scheduler admission until all four identified requests are
-queued, then checks the actual batch's identities, cached lengths and query
-lengths. A split batch or cache miss invalidates the trial.
+This benchmark measures four requests executing in one physical batch.
+Four simultaneous [HTTP requests](../README.md) can land in different
+batches. The adapters wait until all four requests are queued, then check
+the actual request IDs, query lengths and cached lengths. A split batch or
+an unexpected cache hit or miss invalidates the trial.
 
-Each prefill request adds 256 tokens and returns one token. Two warmup waves
-precede the requested number of measured waves per point.
+## Reading the curves
 
-The measured interval begins after admission, before normal scheduler batch
-construction. It ends after forward execution and first-token sampling complete
-on the GPU. Synchronization happens only at the interval boundaries. Reported
-throughput is 1024 new input tokens divided by median engine interval; also
-retain every interval and min/max. Client serialization, admission waiting,
-HTTP transport and response processing are outside this pure-prefill metric.
-It is not end-to-end serving throughput or a GPU-kernel-only timer.
+Each point fixes the cached context per request at 0, 4,096, 8,192, 12,288
+or 16,384 tokens. Two warmup batches precede five measured batches by
+default. Divide the tokens in the last column by the median measured
+interval in seconds to get **aggregate tokens per second**.
 
-The overlap scheduler and CUDA graph settings remain enabled. SGLang
-may launch an extra decode before CPU result processing notices the one-token
-output cap. This normal lookahead is allowed and separately recorded, not
-included in pure-prefill timing. The next cohort starts only after preceding
-requests finish.
+| Phase | New input per request | Output per request | Timed work | Tokens per batch |
+| --- | ---: | ---: | --- | ---: |
+| Prefill | 256 | 1 | Batch construction through first-token sampling | 1,024 input |
+| Decode | 1 | 128 | The 127 steps after the first token | 508 output |
 
-Inputs have fixed seed 42 and distinct first tokens across requests/waves. To
-reuse exactly L tokens, an untimed L+1 donor diverges from the measured prompt
-at token L. Both scheduler prefix lengths and response cache accounting must
-agree with L. The checker accepts neither a minus-one adjustment nor an approximate hit count.
+Timing starts after admission and includes scheduling, forward execution
+and sampling. Synchronization occurs at the interval boundaries. Decode
+uses one continuous interval with no added per-token synchronization.
+All four requests must stay together as their contexts grow. The timer
+excludes HTTP transport, client serialization, admission waits and response
+processing. Results include the individual intervals, median, minimum and
+maximum.
 
-`hooks/sitecustomize.py` installs the adapter only when
-`VOSTI_ALIGNED_PHASE_RECORDS` is set. No installed engine package, kernel,
-deployment configuration or proof is edited. The adapter fails closed if its
-installation receipt or per-wave records are missing.
+[Input generation](../cached_phases.py) uses seed 42 and distinct first
+tokens across requests and batches. For a cached length `L > 0`, an untimed
+request shares the first `L` tokens and differs at the next token. Its
+total length is `L + 1`. The scheduler and response cache counts must both
+equal `L`. Zero-context trials skip this request. Each batch finishes
+before the next starts.
 
-The supervisor retains sources, inputs, commands, logs, responses, scheduler
-records, GPU telemetry, and exit status. It stops on failure; retries use new
-directories. Keep these engine-side timings separate from HTTP measurements.
+## Run a matrix
 
-## Matrix runner
+Supply a frozen checkout, a compatible Vosti deployment and one
+`MODEL/MODE/launch.json` per model and mode. The runner uses the available
+modes unless you specify `--modes`. A missing requested mode is an error.
 
-`campaign.py` runs a matrix against explicitly supplied qualified launch files,
-with five cached contexts (0/4K/8K/12K/16K), two warmup waves and five measured
-waves per point. Available modes come from the supplied `MODEL/MODE/launch.json`
-files; missing requested modes are errors. Selected GPUs are eligible only when
-idle; one trial owns each GPU, with continuous contention telemetry.
-Models finish in order and get individual summaries.
-
-Prefill uses Q256/output1. Decode uses Q1/output128: the initial first-token pass
-is outside decode timing, which spans the subsequent 127 steps continuously.
-Every step must contain exactly the same four requests, with expected growing
-context. No per-token GPU synchronization is inserted. Separate per-point
-warmup inputs prevent cache contamination; unexpected cache hits or misses fail.
-
-Qualify the adapters on GPU before accepting a new matrix:
-
-- `sglang_hook.py`: admission barrier plus schedule/forward/sample boundaries;
-  preserves overlap, and records any unused lookahead separately.
-- `vllm_hook.py`: buffers admission until all four requests reach EngineCore,
-  validates scheduler geometry, and times normal schedule/execute/sample. It
-  requires the existing single-GPU in-process executor; async scheduling stays
-  at the mode's default. Unsupported executor layouts fail, not silently change.
-- `native.rs`: admits all four through `Engine::try_add_request`, then calls the
-  original `Engine::step`. Every timed step must emit for all four requests.
-  The step includes its normal sample/commit work; there is no HTTP wrapper in
-  this timer. Decode requires graph replay with no new capture/eager execution.
-  Exact-size graph replay is valid; padding is not required when unnecessary.
-
-`build_native.py` builds a driver against the frozen Engine crate and its sealed
-deployments, without editing the engine. Keep the binary and build record with
-the experiment. The runner snapshots the controller separately from the
-serving source.
-
-The native driver accepts all four deployed families (`llama3`, `qwen3`,
-`gemma3` and `gemma4`) in `checkpoint.model`. The cross-engine campaign has
-its own four-checkpoint selection. For native measurements on a larger
-checkpoint, size `VOSTI_NUM_BLOCKS` for the device and the four simultaneous
-requests. Include the uncached prompt and generated tokens when checking
-that all four sequences fit.
-
-Use `--models`, `--modes`, `--contexts` and `--measured 1` for a small validation
-before the full default campaign. Both commands require fresh output paths:
+From the repository root, choose fresh output paths and an idle GPU.
+For a short trial, add `--models gemma3-4b --contexts 0 --measured 1`
+and choose a mode from your launch directory.
 
 ```sh
 python -m scripts.serving_benchmark.aligned.build_native \
@@ -90,5 +52,36 @@ python -m scripts.serving_benchmark.aligned.campaign \
   --output /path/to/results/NEW-MATRIX --detach
 ```
 
-Run reports, result tables, validation failures and source snapshots belong in
-those artifact directories, not in general `docs/`.
+[`campaign.py`](campaign.py) processes Gemma 3 4B, Llama 3.1 8B, Gemma 3 27B
+and Gemma 4 31B in order and summarizes each model. It assigns one trial
+per idle GPU and monitors contention. The Vosti driver accepts all four
+family IDs in `checkpoint.model` (`llama3`, `qwen3`, `gemma3` and `gemma4`).
+When sizing `VOSTI_NUM_BLOCKS`, include the cached context, uncached prompt
+and generated tokens for all four sequences.
+
+## How each engine is measured
+
+- [Vosti](native.rs) admits the requests with `Engine::try_add_request`
+  and calls `Engine::step`, including normal sampling and commit work.
+  Every timed step must emit for all four requests. Decode must replay a
+  CUDA graph without a new capture or eager execution. An exact-size
+  graph needs no padding.
+- [vLLM](vllm_hook.py) waits for all four requests to reach EngineCore.
+  It checks the scheduled batch and times scheduling, execution and
+  sampling. It requires the single-GPU in-process executor and keeps
+  the mode's default asynchronous scheduling policy.
+- [SGLang](sglang_hook.py) keeps overlap enabled. It may launch an extra
+  decode before the CPU observes the one-token limit. The adapter records
+  this lookahead separately and excludes it from prefill timing.
+
+[`build_native.py`](build_native.py) builds the Vosti driver separately
+against the frozen crate. For the baselines,
+[`sitecustomize.py`](hooks/sitecustomize.py) installs hooks only when
+`VOSTI_ALIGNED_PHASE_RECORDS` is set. Missing installation or batch records
+invalidate the trial. The adapters leave installed packages, kernels,
+deployments and proofs unchanged.
+
+Check each new adapter on GPU before using its measurements. Keep the
+driver, build record, controller and serving source snapshots, inputs,
+commands, logs, responses, batch records, telemetry and exit status in the
+run directory. The supervisor stops on failure. Retry in a new directory.

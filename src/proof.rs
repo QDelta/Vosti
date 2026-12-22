@@ -1,7 +1,7 @@
-//! The engine satisfies the public determinism definition in `spec`.
+//! Proof that the engine satisfies the determinism definition in `spec`.
 //!
-//! The contract names the definition and concrete interpretation; the body
-//! delegates to the execution-consistency proof. Supporting modules follow.
+//! The theorem instantiates the specification with the concrete engine.
+//! Its body applies the consistency proof for entire executions.
 
 use serving::{interpretation, consistency};
 use crate::exec::engine::Engine;

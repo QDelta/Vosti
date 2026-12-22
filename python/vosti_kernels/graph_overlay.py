@@ -1,14 +1,9 @@
-"""Per-engine CUDA-graph overlay for the canonical model forward.
+"""Capture and replay the Rust `model_forward` call for one engine.
 
-This module deliberately does not implement a second forward path.  A graph
-entry can only be created by surrounding the Rust/Verus ``model_forward``
-call with ``capture_begin`` / ``capture_end_and_replay``.  Ready entries then
-replay that captured launch sequence after copying current step values into
-the persistent captured input tensors.
-
-CUDA capture/replay fidelity is trusted.  The Rust boundary gives replay the
-same contract as the eager ``model_forward``; this module supplies the runtime
-protocol and keeps graph state local to one engine-owned overlay object.
+Capture records the eager launch sequence between `capture_begin` and
+`capture_end_and_replay`. Each replay copies the current step's inputs into
+persistent tensors. Rust assigns replay the same contract as eager execution
+and relies on CUDA to reproduce the captured sequence.
 """
 
 from __future__ import annotations

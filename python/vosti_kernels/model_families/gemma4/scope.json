@@ -54,9 +54,14 @@
       "evidence": "exact_effect_certificate"
     },
     {
-      "wrapper": "paged_attention",
-      "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
+      "wrapper": "gqa_split",
+      "kernel": "split_attention",
       "evidence": "conditional_relational_certificate"
+    },
+    {
+      "wrapper": "gqa_merge",
+      "kernel": "merge_attention",
+      "evidence": "regional_certificate"
     },
     {
       "wrapper": "paged_attention_swa",
@@ -217,10 +222,10 @@
           },
           "config": {
             "BLOCK_M": 16,
-            "BLOCK_N": 64,
-            "BLOCK_K": 64,
+            "BLOCK_N": 32,
+            "BLOCK_K": 128,
             "num_warps": 2,
-            "num_stages": 4
+            "num_stages": 3
           }
         },
         {
@@ -233,11 +238,11 @@
             "k": 8192
           },
           "config": {
-            "BLOCK_M": 16,
+            "BLOCK_M": 64,
             "BLOCK_N": 64,
-            "BLOCK_K": 64,
-            "num_warps": 2,
-            "num_stages": 4
+            "BLOCK_K": 256,
+            "num_warps": 4,
+            "num_stages": 3
           }
         },
         {
@@ -321,7 +326,7 @@
             "BLOCK_M": 16,
             "BLOCK_N": 64,
             "num_warps": 4,
-            "num_stages": 2,
+            "num_stages": 3,
             "D_HEAD": 256
           }
         },
@@ -353,11 +358,11 @@
             "k": 16384
           },
           "config": {
-            "BLOCK_M": 16,
+            "BLOCK_M": 64,
             "BLOCK_N": 64,
-            "BLOCK_K": 64,
-            "num_warps": 2,
-            "num_stages": 4
+            "BLOCK_K": 256,
+            "num_warps": 4,
+            "num_stages": 3
           }
         },
         {
@@ -429,19 +434,38 @@
           }
         },
         {
-          "wrapper": "paged_attention",
+          "wrapper": "gqa_split",
           "sites": [
-            "full_attention"
+            "gqa_split"
+          ],
+          "key": {
+            "head_dim": 512,
+            "pack": 8
+          },
+          "config": {
+            "PACK": 8,
+            "SPLITS": 4,
+            "D_HEAD": 512,
+            "BLOCK_M": 32,
+            "BLOCK_N": 64,
+            "num_warps": 8,
+            "num_stages": 2
+          }
+        },
+        {
+          "wrapper": "gqa_merge",
+          "sites": [
+            "gqa_merge"
           ],
           "key": {
             "head_dim": 512
           },
           "config": {
-            "BLOCK_M": 16,
-            "BLOCK_N": 64,
-            "num_warps": 2,
-            "num_stages": 2,
-            "D_HEAD": 512
+            "SPLITS": 4,
+            "D_HEAD": 512,
+            "BLOCK": 1,
+            "num_warps": 1,
+            "num_stages": 1
           }
         },
         {
@@ -456,7 +480,7 @@
           "config": {
             "BLOCK_M": 64,
             "BLOCK_N": 128,
-            "BLOCK_K": 128,
+            "BLOCK_K": 64,
             "num_warps": 4,
             "num_stages": 3
           }
@@ -471,7 +495,7 @@
             "k": 21504
           },
           "config": {
-            "BLOCK_M": 16,
+            "BLOCK_M": 64,
             "BLOCK_N": 64,
             "BLOCK_K": 256,
             "num_warps": 4,
@@ -490,9 +514,9 @@
           "config": {
             "BLOCK_M": 16,
             "BLOCK_N": 64,
-            "BLOCK_K": 64,
+            "BLOCK_K": 128,
             "num_warps": 2,
-            "num_stages": 4
+            "num_stages": 3
           }
         },
         {
@@ -694,11 +718,11 @@
             "k": 4096
           },
           "config": {
-            "BLOCK_M": 32,
+            "BLOCK_M": 64,
             "BLOCK_N": 32,
             "BLOCK_K": 256,
             "num_warps": 4,
-            "num_stages": 3
+            "num_stages": 4
           }
         },
         {
@@ -782,7 +806,7 @@
             "BLOCK_M": 16,
             "BLOCK_N": 64,
             "num_warps": 4,
-            "num_stages": 2,
+            "num_stages": 3,
             "D_HEAD": 256
           }
         },
@@ -814,11 +838,11 @@
             "k": 8192
           },
           "config": {
-            "BLOCK_M": 16,
+            "BLOCK_M": 64,
             "BLOCK_N": 64,
-            "BLOCK_K": 64,
-            "num_warps": 2,
-            "num_stages": 4
+            "BLOCK_K": 256,
+            "num_warps": 4,
+            "num_stages": 3
           }
         },
         {
@@ -890,19 +914,38 @@
           }
         },
         {
-          "wrapper": "paged_attention",
+          "wrapper": "gqa_split",
           "sites": [
-            "full_attention"
+            "gqa_split"
+          ],
+          "key": {
+            "head_dim": 512,
+            "pack": 16
+          },
+          "config": {
+            "PACK": 16,
+            "SPLITS": 4,
+            "D_HEAD": 512,
+            "BLOCK_M": 32,
+            "BLOCK_N": 64,
+            "num_warps": 8,
+            "num_stages": 2
+          }
+        },
+        {
+          "wrapper": "gqa_merge",
+          "sites": [
+            "gqa_merge"
           ],
           "key": {
             "head_dim": 512
           },
           "config": {
-            "BLOCK_M": 16,
-            "BLOCK_N": 64,
-            "num_warps": 2,
-            "num_stages": 2,
-            "D_HEAD": 512
+            "SPLITS": 4,
+            "D_HEAD": 512,
+            "BLOCK": 1,
+            "num_warps": 1,
+            "num_stages": 1
           }
         },
         {
@@ -932,11 +975,11 @@
             "k": 15360
           },
           "config": {
-            "BLOCK_M": 32,
+            "BLOCK_M": 64,
             "BLOCK_N": 32,
             "BLOCK_K": 256,
             "num_warps": 4,
-            "num_stages": 3
+            "num_stages": 4
           }
         },
         {
@@ -951,9 +994,9 @@
           "config": {
             "BLOCK_M": 16,
             "BLOCK_N": 64,
-            "BLOCK_K": 64,
+            "BLOCK_K": 128,
             "num_warps": 2,
-            "num_stages": 4
+            "num_stages": 3
           }
         },
         {

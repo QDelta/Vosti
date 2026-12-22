@@ -19,7 +19,7 @@ See [setup](../docs/setup.md#cpu-side-checks) for CPU verification, regression, 
 |---|---|---|---|---|---|---|---|
 | boundary::attention_operator | 0 | 0 | 0 | 124 | 0 | 21 | 1 |
 | boundary::backend_certificates::add | 0 | 0 | 0 | 106 | 12 | 102 | 1 |
-| boundary::backend_certificates::attention | 0 | 0 | 0 | 2136 | 120 | 2453 | 20 |
+| boundary::backend_certificates::attention | 0 | 0 | 0 | 4879 | 252 | 4860 | 39 |
 | boundary::backend_certificates::embedding | 0 | 0 | 0 | 413 | 48 | 459 | 4 |
 | boundary::backend_certificates::gelu_tanh_mul | 0 | 0 | 0 | 106 | 12 | 100 | 1 |
 | boundary::backend_certificates::head_rms_norm | 0 | 0 | 0 | 1017 | 120 | 1105 | 10 |
@@ -76,7 +76,7 @@ See [setup](../docs/setup.md#cpu-side-checks) for CPU verification, regression, 
 | exec::cache_scheduler::eviction_policy | 32 | 0 | 0 | 12 | 0 | 6 | 0 |
 | exec::cache_scheduler | 602 | 0 | 0 | 129 | 0 | 132 | 0 |
 | exec::cache_scheduler::planning | 3087 | 0 | 0 | 0 | 0 | 0 | 0 |
-| exec::cache_scheduler::prefix_cache | 3270 | 0 | 0 | 57 | 0 | 0 | 0 |
+| exec::cache_scheduler::prefix_cache | 3244 | 0 | 0 | 57 | 0 | 0 | 0 |
 | exec::cache_scheduler::reclamation | 2395 | 0 | 0 | 0 | 0 | 0 | 0 |
 | exec::cache_scheduler::request_lifecycle | 1286 | 0 | 0 | 0 | 0 | 0 | 0 |
 | exec::cache_scheduler::types | 28 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -154,9 +154,9 @@ See [setup](../docs/setup.md#cpu-side-checks) for CPU verification, regression, 
 | proof::tensor::shape | 0 | 0 | 0 | 47 | 0 | 26 | 0 |
 | proof | 0 | 0 | 0 | 13 | 0 | 0 | 0 |
 | spec | 0 | 0 | 0 | 0 | 0 | 60 | 0 |
-| **total** | **22891** | **416** | **2869** | **42100** | **682** | **16906** | **127** |
+| **total** | **22865** | **416** | **2869** | **44843** | **814** | **19313** | **146** |
 
-Function counts: 144 verified exec fns, 13 host-only unverified exec fns, 58 trusted exec fns (external_body), 851 checked proof fns, 58 trusted proof fns, 1348 spec fns, 127 uninterpreted spec fns.
+Function counts: 144 verified exec fns, 13 host-only unverified exec fns, 58 trusted exec fns (external_body), 911 checked proof fns, 69 trusted proof fns, 1541 spec fns, 146 uninterpreted spec fns.
 
 The authoritative `make verify-engine` gate additionally cross-checks every active trusted source declaration against the typed Function/Datatype modes in Verus's emitted VIR; source accounting is not the sole inventory mechanism.
 
@@ -174,29 +174,29 @@ There are no trust-bearing declarations under `tests/` or `examples/`.
 |---|---|
 | python/vosti_kernels/__init__.py | 43 |
 | python/vosti_kernels/attention_geometry.py | 24 |
-| python/vosti_kernels/backend_evidence.py | 265 |
+| python/vosti_kernels/backend_evidence.py | 268 |
 | python/vosti_kernels/checkpoint.py | 67 |
-| python/vosti_kernels/dense_launch_plan.py | 357 |
+| python/vosti_kernels/dense_launch_plan.py | 385 |
 | python/vosti_kernels/dense_runtime.py | 399 |
 | python/vosti_kernels/deployment.py | 474 |
 | python/vosti_kernels/graph_overlay.py | 467 |
-| python/vosti_kernels/kernel_interfaces.py | 135 |
-| python/vosti_kernels/kernel_modules.py | 105 |
+| python/vosti_kernels/kernel_interfaces.py | 193 |
+| python/vosti_kernels/kernel_modules.py | 107 |
 | python/vosti_kernels/kernel_selection.py | 35 |
-| python/vosti_kernels/kernels.py | 897 |
+| python/vosti_kernels/kernels.py | 898 |
 | python/vosti_kernels/model_families/__init__.py | 1 |
 | python/vosti_kernels/model_families/gemma3/__init__.py | 1 |
 | python/vosti_kernels/model_families/gemma3/deployment.py | 15 |
 | python/vosti_kernels/model_families/gemma3/loader.py | 247 |
 | python/vosti_kernels/model_families/gemma3/physical.py | 241 |
-| python/vosti_kernels/model_families/gemma3/profile.py | 313 |
-| python/vosti_kernels/model_families/gemma3/runtime.py | 380 |
+| python/vosti_kernels/model_families/gemma3/profile.py | 315 |
+| python/vosti_kernels/model_families/gemma3/runtime.py | 374 |
 | python/vosti_kernels/model_families/gemma4/__init__.py | 1 |
 | python/vosti_kernels/model_families/gemma4/deployment.py | 15 |
 | python/vosti_kernels/model_families/gemma4/loader.py | 209 |
 | python/vosti_kernels/model_families/gemma4/physical.py | 99 |
-| python/vosti_kernels/model_families/gemma4/profile.py | 114 |
-| python/vosti_kernels/model_families/gemma4/runtime.py | 153 |
+| python/vosti_kernels/model_families/gemma4/profile.py | 110 |
+| python/vosti_kernels/model_families/gemma4/runtime.py | 156 |
 | python/vosti_kernels/model_families/llama3/__init__.py | 1 |
 | python/vosti_kernels/model_families/llama3/deployment.py | 15 |
 | python/vosti_kernels/model_families/llama3/loader.py | 272 |
@@ -207,7 +207,7 @@ There are no trust-bearing declarations under `tests/` or `examples/`.
 | python/vosti_kernels/model_families/qwen3/deployment.py | 15 |
 | python/vosti_kernels/model_families/qwen3/loader.py | 86 |
 | python/vosti_kernels/model_families/qwen3/physical.py | 187 |
-| python/vosti_kernels/model_families/qwen3/profile.py | 217 |
+| python/vosti_kernels/model_families/qwen3/profile.py | 223 |
 | python/vosti_kernels/model_families/qwen3/runtime.py | 104 |
 | python/vosti_kernels/model_profile.py | 158 |
 | python/vosti_kernels/physical.py | 308 |
@@ -215,37 +215,37 @@ There are no trust-bearing declarations under `tests/` or `examples/`.
 | python/vosti_kernels/rotary.py | 185 |
 | python/vosti_kernels/serving_workload.py | 210 |
 | python/vosti_kernels/static_runtime.py | 164 |
-| **total** | **7721** |
+| **total** | **7814** |
 
 ## Kernel proof layer (kernels)
 
-- Scoped kernel/support source digest: `a8164beb7d9d1a15d7ed39776e3b71dd0ab1c0f93ec554d216c0b578bb1622d8`, checked against every model-family `scope.json`
-- Triton kernels under proof (incl. wrappers/annotations): 3068 LOC
+- Scoped kernel/support source digest: `815625592b08d288dc9871be4b75f9c7dcc6d646ae68473d2d4fbc9caaede8e9`, checked against every model-family `scope.json`
+- Triton kernels under proof (incl. wrappers/annotations): 3287 LOC
 - Verifier infrastructure (translator, region analysis, Z3 backend, unified relational verifier; trusted): 17282 LOC
 - Optional logical-race and bounded-suffix diagnostics (not dependencies of the equality proof): 852 LOC
-- Verifier test suite: 10803 LOC
+- Verifier test suite: 11020 LOC
 
 ## Verification bridge and proof drivers (trusted)
 
 | file | LOC |
 |---|---|
 | Makefile | 31 |
-| audit/claim_surface.json | 823 |
-| python/vosti_kernels/kernel_interfaces.py | 135 |
-| python/vosti_kernels/model_families/gemma3/scope.json | 909 |
-| python/vosti_kernels/model_families/gemma4/scope.json | 1023 |
-| python/vosti_kernels/model_families/llama3/scope.json | 837 |
-| python/vosti_kernels/model_families/qwen3/scope.json | 291 |
-| python/vosti_kernels/runtime_bridge_scope.json | 430 |
+| audit/claim_surface.json | 894 |
+| python/vosti_kernels/kernel_interfaces.py | 193 |
+| python/vosti_kernels/model_families/gemma3/scope.json | 971 |
+| python/vosti_kernels/model_families/gemma4/scope.json | 1066 |
+| python/vosti_kernels/model_families/llama3/scope.json | 459 |
+| python/vosti_kernels/model_families/qwen3/scope.json | 320 |
+| python/vosti_kernels/runtime_bridge_scope.json | 440 |
 | scripts/audit/check_kernel_sources.py | 32 |
 | scripts/audit/check_verus_trust_manifest.py | 201 |
-| scripts/audit/claim_ledger.py | 673 |
-| scripts/audit/kernel_interface_audit.py | 354 |
+| scripts/audit/claim_ledger.py | 678 |
+| scripts/audit/kernel_interface_audit.py | 416 |
 | scripts/audit/runtime_bridge_scope.py | 142 |
 | scripts/audit/rust_source.py | 56 |
 | scripts/audit/tcb.py | 678 |
 | scripts/common/model_paths.py | 12 |
-| scripts/deployment/dense_kernel_scope.py | 472 |
+| scripts/deployment/dense_kernel_scope.py | 427 |
 | scripts/deployment/model_families/llama3_scope.py | 47 |
 | scripts/deployment/model_families/qwen3_scope.py | 47 |
 | scripts/effort/account.py | 284 |
@@ -253,8 +253,8 @@ There are no trust-bearing declarations under `tests/` or `examples/`.
 | scripts/effort/purposes.py | 128 |
 | scripts/effort/specification.py | 90 |
 | scripts/project.py | 147 |
-| scripts/verification/attention_interface_catalog.py | 79 |
-| scripts/verification/diagnostics/verify_qwen3_kernel_races.py | 70 |
+| scripts/verification/attention_interface_catalog.py | 98 |
+| scripts/verification/diagnostics/verify_deployed_kernel_races.py | 75 |
 | scripts/verification/engine_kernel_bindings.py | 68 |
 | scripts/verification/kernel_annotation_identity.py | 32 |
 | scripts/verification/kernel_contract_codegen.py | 744 |
@@ -262,14 +262,15 @@ There are no trust-bearing declarations under `tests/` or `examples/`.
 | scripts/verification/kernel_interface_registry.py | 117 |
 | scripts/verification/kernel_qualification_inventory.py | 47 |
 | scripts/verification/mutation_interface_codegen.py | 238 |
-| scripts/verification/paged_attention_adapter_codegen.py | 153 |
+| scripts/verification/paged_attention_adapter_codegen.py | 158 |
 | scripts/verification/rectangular_interface_catalog.py | 216 |
 | scripts/verification/rectangular_interface_codegen.py | 67 |
-| scripts/verification/verify_attention_interfaces.py | 62 |
+| scripts/verification/split_gqa_adapter.py | 87 |
+| scripts/verification/verify_attention_interfaces.py | 73 |
 | scripts/verification/verify_kernel_contracts.py | 69 |
 | scripts/verification/verify_mutation_interfaces.py | 38 |
 | scripts/verification/verify_rectangular_interfaces.py | 88 |
-| **total** | **10180** |
+| **total** | **10224** |
 
 These files define the claimed properties, select proof cases, and interpret verifier results, so they are trusted. The suffix checker covers bounded cases only. Generated records such as `audit/attention_kernel_interfaces.json` are excluded from the LOC total; their freshness is checked against current proof results.
 
@@ -279,14 +280,14 @@ These files define the claimed properties, select proof cases, and interpret ver
 |---|---|
 | kernels/backend/__init__.py | 1 |
 | kernels/backend/probe_contract.py | 291 |
-| kernels/backend/probes.py | 1346 |
+| kernels/backend/probes.py | 1365 |
 | scripts/deployment/common.py | 277 |
 | scripts/deployment/model_families/gemma3.py | 58 |
 | scripts/deployment/model_families/gemma4.py | 18 |
 | scripts/deployment/model_families/llama3.py | 60 |
 | scripts/deployment/model_families/qwen3.py | 59 |
 | scripts/prepare_deployment.py | 39 |
-| **total** | **2149** |
+| **total** | **2168** |
 
 These tools select deployment proof cases, run verification and backend probes, and decide whether to seal a candidate. They are trusted because a bug could accept insufficient evidence. Passing probes does not prove compiler or GPU correctness. The requirement exporter is counted above under `kernels/ir`.
 
@@ -328,26 +329,45 @@ These tools select deployment proof cases, run verification and backend probes, 
 
 - `boundary::attention_operator::scale_log2` (`src/boundary/attention_operator.rs:20`)
 - `boundary::backend_certificates::add::raw_o_cell` (`src/boundary/backend_certificates/add.rs:32`)
-- `boundary::backend_certificates::attention::raw_o_cell` (`src/boundary/backend_certificates/attention.rs:78`)
-- `boundary::backend_certificates::attention::raw_lse_cell` (`src/boundary/backend_certificates/attention.rs:86`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:303`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:310`)
-- `boundary::backend_certificates::attention::raw_o_cell` (`src/boundary/backend_certificates/attention.rs:1157`)
-- `boundary::backend_certificates::attention::raw_lse_cell` (`src/boundary/backend_certificates/attention.rs:1165`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:1382`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:1389`)
-- `boundary::backend_certificates::attention::raw_o_cell` (`src/boundary/backend_certificates/attention.rs:2236`)
-- `boundary::backend_certificates::attention::raw_lse_cell` (`src/boundary/backend_certificates/attention.rs:2244`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:2461`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:2468`)
-- `boundary::backend_certificates::attention::raw_o_cell` (`src/boundary/backend_certificates/attention.rs:3316`)
-- `boundary::backend_certificates::attention::raw_lse_cell` (`src/boundary/backend_certificates/attention.rs:3324`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:3544`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:3551`)
-- `boundary::backend_certificates::attention::raw_o_cell` (`src/boundary/backend_certificates/attention.rs:4401`)
-- `boundary::backend_certificates::attention::raw_lse_cell` (`src/boundary/backend_certificates/attention.rs:4409`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:4629`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:4636`)
+- `boundary::backend_certificates::attention::merge_output_cell` (`src/boundary/backend_certificates/attention.rs:26`)
+- `boundary::backend_certificates::attention::merge_output_cell` (`src/boundary/backend_certificates/attention.rs:180`)
+- `boundary::backend_certificates::attention::merge_output_cell` (`src/boundary/backend_certificates/attention.rs:334`)
+- `boundary::backend_certificates::attention::split_o_cell` (`src/boundary/backend_certificates/attention.rs:541`)
+- `boundary::backend_certificates::attention::split_lse_cell` (`src/boundary/backend_certificates/attention.rs:549`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:771`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:778`)
+- `boundary::backend_certificates::attention::split_o_cell` (`src/boundary/backend_certificates/attention.rs:1816`)
+- `boundary::backend_certificates::attention::split_lse_cell` (`src/boundary/backend_certificates/attention.rs:1824`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:2046`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:2053`)
+- `boundary::backend_certificates::attention::split_o_cell` (`src/boundary/backend_certificates/attention.rs:3091`)
+- `boundary::backend_certificates::attention::split_lse_cell` (`src/boundary/backend_certificates/attention.rs:3099`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:3321`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:3328`)
+- `boundary::backend_certificates::attention::split_o_cell` (`src/boundary/backend_certificates/attention.rs:4366`)
+- `boundary::backend_certificates::attention::split_lse_cell` (`src/boundary/backend_certificates/attention.rs:4374`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:4596`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:4603`)
+- `boundary::backend_certificates::attention::split_o_cell` (`src/boundary/backend_certificates/attention.rs:5641`)
+- `boundary::backend_certificates::attention::split_lse_cell` (`src/boundary/backend_certificates/attention.rs:5649`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:5871`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:5878`)
+- `boundary::backend_certificates::attention::split_o_cell` (`src/boundary/backend_certificates/attention.rs:6916`)
+- `boundary::backend_certificates::attention::split_lse_cell` (`src/boundary/backend_certificates/attention.rs:6924`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:7146`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:7153`)
+- `boundary::backend_certificates::attention::split_o_cell` (`src/boundary/backend_certificates/attention.rs:8191`)
+- `boundary::backend_certificates::attention::split_lse_cell` (`src/boundary/backend_certificates/attention.rs:8199`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:8421`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:8428`)
+- `boundary::backend_certificates::attention::raw_o_cell` (`src/boundary/backend_certificates/attention.rs:9466`)
+- `boundary::backend_certificates::attention::raw_lse_cell` (`src/boundary/backend_certificates/attention.rs:9474`)
+- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:9694`)
+- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:9701`)
+- `boundary::backend_certificates::attention::raw_o_cell` (`src/boundary/backend_certificates/attention.rs:10555`)
+- `boundary::backend_certificates::attention::raw_lse_cell` (`src/boundary/backend_certificates/attention.rs:10563`)
+- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_used_assumption_0` (`src/boundary/backend_certificates/attention.rs:10783`)
+- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_external_obligation_0` (`src/boundary/backend_certificates/attention.rs:10790`)
 - `boundary::backend_certificates::embedding::raw_o_cell` (`src/boundary/backend_certificates/embedding.rs:34`)
 - `boundary::backend_certificates::embedding::raw_o_cell` (`src/boundary/backend_certificates/embedding.rs:297`)
 - `boundary::backend_certificates::embedding::raw_o_cell` (`src/boundary/backend_certificates/embedding.rs:560`)
@@ -457,16 +477,27 @@ These tools select deployment proof cases, run verification and backend probes, 
 ### Trusted proof fns (axioms-with-arguments)
 
 - `boundary::backend_certificates::add::raw_batch_invariance_certificate` (`src/boundary/backend_certificates/add.rs:93`)
-- `boundary::backend_certificates::attention::raw_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:244`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:443`)
-- `boundary::backend_certificates::attention::raw_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:1323`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:1522`)
-- `boundary::backend_certificates::attention::raw_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:2402`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:2601`)
-- `boundary::backend_certificates::attention::raw_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:3485`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:3686`)
-- `boundary::backend_certificates::attention::raw_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:4570`)
-- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:4771`)
+- `boundary::backend_certificates::attention::merge_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:85`)
+- `boundary::backend_certificates::attention::merge_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:239`)
+- `boundary::backend_certificates::attention::merge_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:393`)
+- `boundary::backend_certificates::attention::split_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:712`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:916`)
+- `boundary::backend_certificates::attention::split_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:1987`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:2191`)
+- `boundary::backend_certificates::attention::split_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:3262`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:3466`)
+- `boundary::backend_certificates::attention::split_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:4537`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:4741`)
+- `boundary::backend_certificates::attention::split_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:5812`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:6016`)
+- `boundary::backend_certificates::attention::split_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:7087`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:7291`)
+- `boundary::backend_certificates::attention::split_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:8362`)
+- `boundary::backend_certificates::attention::split_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:8566`)
+- `boundary::backend_certificates::attention::raw_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:9635`)
+- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:9836`)
+- `boundary::backend_certificates::attention::raw_batch_invariance_certificate` (`src/boundary/backend_certificates/attention.rs:10724`)
+- `boundary::backend_certificates::attention::raw_selected_row_prefix_equivalence_certificate` (`src/boundary/backend_certificates/attention.rs:10925`)
 - `boundary::backend_certificates::embedding::raw_batch_invariance_certificate` (`src/boundary/backend_certificates/embedding.rs:93`)
 - `boundary::backend_certificates::embedding::raw_batch_invariance_certificate` (`src/boundary/backend_certificates/embedding.rs:356`)
 - `boundary::backend_certificates::embedding::raw_batch_invariance_certificate` (`src/boundary/backend_certificates/embedding.rs:619`)

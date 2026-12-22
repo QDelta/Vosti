@@ -17,7 +17,7 @@ from scripts.verification.kernel_interface_codegen import RenderedKernelInterfac
 from scripts.verification.engine_kernel_bindings import PagedAttentionBinding
 
 
-TEMPLATES = Path(__file__).resolve().parent / "templates"
+TEMPLATES = Path(__file__).resolve().parent / "templates" / "attention"
 
 
 @dataclass(frozen=True)
@@ -158,8 +158,8 @@ def render_checked_paged_attention(
         "POST": batch.post_name, "CERT": batch.certificate_name,
         "EXEC": raw.execute_name, "D": str(dim),
         "WINDOW_FIELD": f"{binding.window}: window as int," if swa else "",
-        "WINDOW_REQUIREMENT": "window > 0," if swa else "",
-        "WINDOW_VALIDITY": "&& window > 0" if swa else "",
+        "BINDING_REQUIREMENT": "window > 0," if swa else "",
+        "BINDING_VALIDITY": "&& window > 0" if swa else "",
         "SELECTED_FREE": selected.free_type, "SELECTED_PRE": selected.pre_name,
         "SELECTED_POST": selected.post_name, "SELECTED_CERT": selected.certificate_name,
         # Preserve every condition, including separate assumption/obligation
@@ -168,16 +168,23 @@ def render_checked_paged_attention(
             f"{condition.predicate_name}(left, right, free)"
             for condition in selected.analyzer_conditions) or "true",
     }
+    return RenderedPagedAttentionAdapter(raw, render_paged_templates(binding, geometry, values))
+
+
+def render_paged_templates(binding, geometry, values, *, layout="single"):
+    """Share the engine-facing projections while varying the checked launch representation."""
     values.update({"PORT_" + role.upper(): getattr(binding, role) for role in (
         "query", "keys", "values", "output", "logsumexp", "page_table", "query_offsets",
         "key_offsets", "scale", "max_query", "total_keys", "batch_selector", "left_selector", "right_selector")})
     values.update({"EXTENT_" + f.name.upper(): getattr(geometry, f.name)
                    for f in fields(geometry) if f.name != "head_dim"})
-    template = "\n".join((TEMPLATES / name).read_text() for name in (
-        "paged_attention_batch_adapter.rs", "paged_attention_selected_adapter.rs",
-        "paged_attention_canonical_adapter.rs", "paged_attention_launch_adapter.rs",
-        "paged_attention_geometry_adapter.rs"))
+    template = "\n".join((TEMPLATES / "shared" / f"{part}.rs").read_text()
+                         for part in ("batch", "selected", "canonical", "launch", "geometry"))
+    for slot, part in (("SIDE_INIT", "side"), ("BATCH_PROJECTION", "batch_projection"),
+                       ("SELECTED_PROJECTION", "selected_projection")):
+        fragment = (TEMPLATES / layout / f"{part}.rs").read_text().rstrip()
+        template = template.replace(f"__{slot}__", fragment)
     _require("external_body" not in template and "assume(" not in template,
              "checked templates must not introduce trusted proof bodies")
     body = re.sub(r"__([A-Z_]+)__", lambda match: values[match[1]], template)
-    return RenderedPagedAttentionAdapter(raw, body)
+    return body

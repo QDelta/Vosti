@@ -9,7 +9,7 @@ class Gemma3DeploymentSchemaTests(DeploymentContractCases, unittest.TestCase):
     deployment = deployment
     runtime = runtime
     profile_name = "gemma-3-4b-it-text"
-    expected_launch_count = 15
+    expected_launch_count = 16
 
 
 if __name__ == "__main__":

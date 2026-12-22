@@ -1,4 +1,4 @@
-"""Small 31B-geometry GPU screens; neither full-model nor engine proof evidence."""
+"""Small 12B and 31B geometry GPU screens; neither full-model nor engine proof evidence."""
 
 from types import SimpleNamespace
 
@@ -17,11 +17,16 @@ def exact(left, right):
     assert torch.equal(left.contiguous().view(torch.uint8), right.contiguous().view(torch.uint8))
 
 
-@pytest.fixture(scope="module")
-def capability():
+@pytest.fixture(scope="module", params=[
+    ("gemma-4-12b-it-text", 16, 1, 8),
+    ("gemma-4-31b-it-text", 32, 4, 16),
+])
+def geometry(request):
     # Raw source-attested primitive surface only. No sealed deployment or
     # engine-admission claim is made by these independently callable kernels.
-    return runtime.load_runtime(runtime.config_for_profile("gemma-4-31b-it-text"), device="cuda:0")
+    profile, heads, global_kv, local_kv = request.param
+    capability = runtime.load_runtime(runtime.config_for_profile(profile), device="cuda:0")
+    return capability, heads, {FULL_ATTENTION: global_kv, SLIDING_ATTENTION: local_kv}
 
 
 def run_attention(capability, kind, q, k, v, table, q_lengths, k_lengths):
@@ -32,11 +37,12 @@ def run_attention(capability, kind, q, k, v, table, q_lengths, k_lengths):
     return capability.paged_attention(q, k, v, step, attention_kind=kind)
 
 
-@pytest.mark.parametrize("kind,kv_heads,dim", [(FULL_ATTENTION, 4, 512), (SLIDING_ATTENTION, 16, 256)])
+@pytest.mark.parametrize("kind,dim", [(FULL_ATTENTION, 512), (SLIDING_ATTENTION, 256)])
 @pytest.mark.parametrize("q_len,k_len", [(1, 129), (17, 1089)])
-def test_attention_reference_batch_rows_and_page_relocation(capability, kind, kv_heads, dim, q_len, k_len):
+def test_attention_reference_batch_rows_and_page_relocation(geometry, kind, dim, q_len, k_len):
     generator = torch.Generator(device="cuda").manual_seed(20260907)
-    heads, page_size = 32, 64
+    capability, heads, groups = geometry
+    kv_heads, page_size = groups[kind], 64
     pages = (k_len + page_size - 1) // page_size
     q = torch.randn((q_len, heads, dim), device="cuda", dtype=torch.bfloat16, generator=generator) * 0.125
     k = torch.randn((pages, page_size, kv_heads, dim), device="cuda", dtype=q.dtype, generator=generator) * 0.125
@@ -67,8 +73,10 @@ def test_attention_reference_batch_rows_and_page_relocation(capability, kind, kv
     exact(actual, moved)
 
 
-@pytest.mark.parametrize("kind,kv_heads,dim", [(FULL_ATTENTION, 4, 512), (SLIDING_ATTENTION, 16, 256)])
-def test_value_normalization_reference_and_rows(capability, kind, kv_heads, dim):
+@pytest.mark.parametrize("kind,dim", [(FULL_ATTENTION, 512), (SLIDING_ATTENTION, 256)])
+def test_value_normalization_reference_and_rows(geometry, kind, dim):
+    capability, _, groups = geometry
+    kv_heads = groups[kind]
     generator = torch.Generator(device="cuda").manual_seed(20260907)
     values = torch.randn((3, kv_heads * dim), device="cuda", dtype=torch.bfloat16, generator=generator)
     actual = capability.value_norm(values, attention_kind=kind)

@@ -553,12 +553,12 @@ def test_selected_attention_closes_with_quantified_prefix_and_neutral_tail() -> 
     assert ki.strategy == "ordered_common_range_with_identity_difference"
     assert ki.range_difference_neutrality is not None
     assert ki.range_difference_neutrality.proved
-    assert ki.range_difference_neutrality.identity.fact.variable == "attn_mask"
+    assert ki.range_difference_neutrality.identity.fact.variable == "row_has_any"
     assert {
         (cut.variable, cut.strategy) for cut in alignment.discrete_value_alignments
     } == {
         ("attn_mask", "exact_element_relation"),
-        ("row_has_any", "same_operation_congruence"),
+        ("row_has_any", "exact_element_relation"),
     }
 
 
@@ -614,6 +614,23 @@ def test_selected_attention_rejects_prefix_schema_missing_final_tile() -> None:
         "o:tensor_condition_v_cache",
         "o:tensor_region_equiv_v_cache",
     } <= {check.name for check in report.checks if not check.proved}
+
+
+def test_selected_attention_rejects_a_row_guard_without_the_causal_bound() -> None:
+    source = _source("triton_kernels/fattn_paged.py")
+    causal_bound = " & (k_tile_start <= q_indices + q_shift)"
+    assert source.count(causal_bound) == 1
+    report = prove_relational_dataflow_from_annotations(
+        source.replace(causal_bound, ""),
+        "fattn_varlen_paged_fwd_block_ptr_kernel",
+        {"BLOCK_M": 32, "BLOCK_N": 64, "D_HEAD": 128, "PAGE_BLOCK_SIZE": 64},
+        goal_name="selected_row_prefix_equivalence",
+    )
+    assert not report.proved
+    assert any(
+        check.name == "o:ordered_provenance_alignment" and not check.proved
+        for check in report.checks
+    )
 
 
 def test_selected_attention_rejects_nonidentity_one_sided_iteration() -> None:

@@ -12,7 +12,7 @@ from vosti_kernels.backend_evidence import (
 from vosti_kernels.deployment import CANDIDATE_SCHEMA, DEPLOYMENT_SCHEMA, REPORT_SCHEMA, candidate_digest
 from vosti_kernels.kernel_interfaces import (
     load_attention_interfaces, load_rectangular_interface, RECTANGULAR_KERNEL_INTERFACES,
-    rectangular_implementation_records,
+    rectangular_implementation_records, attention_implementation_records,
     load_mutation_interface,
 )
 from scripts.deployment.common import _selected_proof_cases
@@ -38,7 +38,8 @@ def proof_digest_fixture(contract, specialization):
         return matches[0]["structural_contract_digest"], {
             "kind": "exact_effect", "contract_digest": goal["raw_contract_digest"], "check_count": 1,
         }
-    if contract["evidence"] != "conditional_relational_certificate" and rectangular is None:
+    if (contract["evidence"] != "conditional_relational_certificate" and rectangular is None
+            and contract["wrapper"] != "gqa_merge"):
         return "a" * 64, None
     manifest = load_rectangular_interface(rectangular) if rectangular else load_attention_interfaces()
     matches = [c for c in manifest["inventory_contributions"]
@@ -46,17 +47,20 @@ def proof_digest_fixture(contract, specialization):
                and c["constants"] == specialization]
     assert len(matches) == 1, (contract["wrapper"], specialization)
     records = (rectangular_implementation_records(manifest) if rectangular else
-               [i for interface in manifest["interfaces"] for i in interface["raw"]["implementations"]])
+               attention_implementation_records(manifest))
     implementations = [i for i in records
                        if i["execution_identity"] == matches[0]["execution_identity"]]
     assert len(implementations) == 1
     goals = {c["symbol_prefix"]: c["raw_contract_digest"]
              for c in implementations[0]["standalone_contracts"]}
+    if contract["wrapper"] == "gqa_merge":
+        return goals["merge_batch_invariance"], None
     if rectangular:
         return goals["raw_batch_invariance"], None
-    return goals["raw_batch_invariance"], {
+    prefix = "split" if contract["wrapper"] == "gqa_split" else "raw"
+    return goals[prefix + "_batch_invariance"], {
         "kind": "conditional_selected_row",
-        "contract_digest": goals["raw_selected_row_prefix_equivalence"],
+        "contract_digest": goals[prefix + "_selected_row_prefix_equivalence"],
         "check_count": 1,
     }
 
@@ -252,6 +256,30 @@ class DeploymentContractCases:
                 with self.assertRaisesRegex(ValueError, message):
                     self.deployment.validate_candidate(malformed)
 
+    def test_integer_launch_fields_cannot_change_type_across_the_seal(self):
+        def altered(record, section, field):
+            # Round-trip each record independently, as when loading the three files.
+            copy = json.loads(json.dumps(record))
+            split = next(x for x in copy["launches"] if x["wrapper"] == "gqa_split")
+            split[section][field] = float(split[section][field])
+            return copy
+
+        candidate = self.candidate()
+        report = report_fixture(candidate)
+        sealed = self.deployment.seal_candidate(candidate, report)
+        for section, field in (("key", "pack"), ("config", "num_warps"), ("proof_specialization", "PACK")):
+            with self.subTest(section=section):
+                changed = altered(candidate, section, field)
+                changed["candidate_sha256"] = candidate_digest(changed)
+                with self.assertRaisesRegex(ValueError, "launch plan"):
+                    self.deployment.validate_candidate(changed)
+                with self.assertRaisesRegex(ValueError, "reconstruct exactly"):
+                    self.deployment.validate_runtime_binding(
+                        dict(candidate=candidate, report=report, deployment=altered(sealed, section, field)),
+                        resolved_config=self.runtime.config_for_profile(self.profile_name),
+                        model_config_sha256="c" * 64, environment=candidate["environment"],
+                    )
+
     def test_report_coverage_and_engine_status_cannot_be_forged(self):
         candidate = self.candidate()
         report = report_fixture(candidate)
@@ -265,10 +293,16 @@ class DeploymentContractCases:
         with self.assertRaisesRegex(ValueError, "qualification failed"):
             self.deployment.seal_candidate(candidate, report)
 
+        report = report_fixture(candidate)
+        config = report["results"][0]["launch_meta_configs"][0]
+        config["num_warps"] = float(config["num_warps"])
+        with self.assertRaisesRegex(ValueError, "launch-meta coverage"):
+            self.deployment.seal_candidate(candidate, report)
+
     def test_each_attention_case_requires_selected_row_evidence(self):
         attention = {
             contract["kernel"] for contract in self.deployment.scope()["kernel_contracts"]
-            if contract["wrapper"] in {"paged_attention", "paged_attention_swa"}
+            if contract["wrapper"] in {"gqa_split", "paged_attention_swa"}
         }
         checked = set()
         for index, case in enumerate(self.candidate()["kernel_cases"]):

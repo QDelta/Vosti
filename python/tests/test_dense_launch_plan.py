@@ -4,6 +4,7 @@ from vosti_kernels.dense_launch_plan import (
     QK_NORM_DISABLED,
     QK_NORM_RMS,
     derive_static_launch_plan,
+    launch_identity,
     required_model_launch_inventory,
     validate_dense_launch,
 )
@@ -33,7 +34,7 @@ class DenseLaunchCompositionTests(unittest.TestCase):
                 for wrapper in {
                     "rms_norm", "add_rms_norm", "silu_and_mul", "embed",
                     "qk_norm", "store_kv_cache", "rotary_embed", "linear",
-                    "qkv_linear", "paged_attention",
+                    "qkv_linear", "gqa_split", "gqa_merge",
                 }
             },
         )
@@ -137,6 +138,26 @@ class DenseLaunchCompositionTests(unittest.TestCase):
                             "composition": composition,
                         }
                     )
+
+    def test_static_keys_are_exact_integers(self) -> None:
+        for pack in (True, "2", 2.0, 2.5):
+            with self.subTest(pack=pack), self.assertRaises(ValueError):
+                launch_identity("gqa_split", {"head_dim": 128, "pack": pack})
+
+    def test_only_sliding_attention_has_a_single_stage(self) -> None:
+        config = dict(D_HEAD=128, BLOCK_M=16, BLOCK_N=64, num_warps=2, num_stages=2)
+        key = dict(head_dim=128, window_size=1024)
+        launch = dict(wrapper="paged_attention_swa", key=key, config=config)
+        validate_dense_launch(launch)
+        for invalid in (
+            dict(launch, key={"head_dim": 128}),
+            dict(launch, key=dict(key, window_size=0)),
+            dict(launch, config=dict(config, D_HEAD=256)),
+            dict(launch, config=dict(config, BLOCK_N=48)),
+            dict(launch, wrapper="paged_attention", key={"head_dim": 128}),
+        ):
+            with self.subTest(launch=invalid), self.assertRaises(ValueError):
+                validate_dense_launch(invalid)
 
     def test_elementwise_activation_may_tile_a_wider_row(self) -> None:
         config = {

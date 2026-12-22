@@ -198,7 +198,7 @@ def _maximum(a, b):
         return a
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
         return max(a, b)
-    return z3.If(z3.ToReal(a) >= z3.ToReal(b), a, b) if False else _z3max(a, b)
+    return _z3max(a, b)
 
 
 def _z3max(a, b):
@@ -442,9 +442,9 @@ class Evaluator:
         if isinstance(c, bool):
             return a if c else b  # A1
         # Symbolic condition.  A NINF branch (only the lse epilogue) is
-        # encoded as a distinguished inert constant: it can only flow into
-        # UNTRACKED output lanes (`masked_store` skips them), so its value
-        # never matters for the certificate.
+        # encoded as an inert symbol. The stored log-normalizer is a terminal
+        # result here. The If term retains dependencies of the condition and
+        # both branches, without interpreting the value of negative infinity.
         if a is JUNK or b is JUNK:
             return JUNK
         if a is NINF:
@@ -523,7 +523,7 @@ class Evaluator:
     def masked_store(self, st: MaskedStore) -> None:
         name = st.base.name
         if name not in self.tracked_outputs:
-            return  # e.g. lse: not verified, avoid NINF-under-symbolic-where
+            return
         if name not in self.stores:
             base = self.tensors[name]
             self.stores[name] = TensorVal(base.shape, list(base.lanes))

@@ -16,6 +16,8 @@ CONFIGS = (
      "num_warps": 4, "num_stages": 3},
     {"BLOCK_M": 16, "BLOCK_N": 32, "BLOCK_K": 256,
      "num_warps": 4, "num_stages": 3},
+    {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 128,
+     "num_warps": 4, "num_stages": 3},
 )
 
 # Offline performance policy over verified candidates. Unknown geometries use
@@ -23,11 +25,14 @@ CONFIGS = (
 DEFAULT_CONFIG_INDEX = 0
 CONFIG_INDEX_BY_QKV_GEOMETRY = {
     (2048, 1024, 1024): 1,
-    (4096, 1024, 4096): 2,
     (2048, 1024, 2560): 3,
+    (3072, 1024, 3072): 1,
     (4096, 2048, 3840): 2,
+    (8192, 512, 3840): 0,
+    (4096, 1024, 4096): 4,
     (4096, 2048, 5376): 2,
-    (3072, 1024, 3072): 2,
+    (8192, 4096, 5376): 1,
+    (16384, 2048, 5376): 0,
     (8192, 1024, 8192): 1,
 }
 

@@ -63,6 +63,27 @@ fn step(cs: &mut CacheScheduler) -> Vec<(u64, usize, usize, bool)> {
 }
 
 #[test]
+fn chunked_prefill_resumes_past_a_same_step_shared_prefix() {
+    let page = BLOCK_SIZE as usize;
+    let donor = request(1, page + 1, 12);
+    let mut long = request(2, 8 * page + 1, 1);
+    long.prompt_tokens[..page].fill(1);
+    let config = SchedulerConfig {
+        max_num_seqs: 2,
+        max_num_batched_tokens: 4 * page,
+    };
+    let mut cs = CacheScheduler::init_with_requests(config, 32, vec![donor, long]);
+    // Both requests start cold. Only the donor owns the indexed first page.
+    assert_eq!(step(&mut cs)[1], (2, 0, 2 * page, false));
+    // Rebuild the second page once against the donor's physical first page.
+    assert_eq!(step(&mut cs)[1], (2, page, 4 * page, false));
+    assert_eq!(step(&mut cs)[1], (2, 4 * page, 7 * page, false));
+    assert_eq!(step(&mut cs)[1], (2, 7 * page, 8 * page + 1, true));
+    assert!(!cs.live_requests.contains_key(&2));
+    assert!(cs.live_requests.contains_key(&1));
+}
+
+#[test]
 fn parked_prefill_completes_without_repeated_queries_under_cache_pressure() {
     let page = BLOCK_SIZE as usize;
     for pool in [3, 9] {

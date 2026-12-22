@@ -164,11 +164,28 @@ qualification:
 4. causal-confinement checks test the attention boundary independently.
 
 The reference checker defaults to a minimum top-logit margin of `1.0` and a
-maximum absolute logit error of `1.0`; both can be changed on the command line.
-This is a numerical comparison, not a bitwise-equality check. With `--output`,
-it requires a clean checkout and matching deployment, records checkpoint
-hashes, checks that the files do not change during the run, and writes a report
-outside the checkout.
+maximum absolute logit error of `1.0`. All threshold overrides must be finite
+and nonnegative. With `--output`, it requires a clean checkout and matching
+deployment, records checkpoint hashes, checks that the files do not change
+during the run, and writes a report outside the checkout.
+
+The default prompt and `--prompt` use raw completion text. To test a single
+user turn, `--chat-prompt` renders the checkpoint's chat template with the
+generation prompt and encodes it without adding another set of special
+tokens. Both systems receive the same token IDs. With the checkpoint and
+bundle configured as in [setup](setup.md), run for example
+
+```sh
+uv run --locked python scripts/checks/reference.py gemma4 \
+  --chat-prompt 'What is the capital of France? Answer with the city name only.'
+```
+
+**Gemma 4 12B** uses the Unified checkpoint format. For text-only comparison,
+the locked Transformers 5.8 loader omits the unused audio and vision towers
+and checks that all decoder weights load. On this checkpoint the default
+raw completion can exceed the logit error limit even when the greedy token
+agrees. The chat check uses a different input and should be reported
+separately. Neither test establishes bitwise determinism.
 
 `scripts/checks/reference_suite.py` compares retained logit rows from a complete,
 passing strict Vosti determinism suite with Transformers. It rechecks the suite's

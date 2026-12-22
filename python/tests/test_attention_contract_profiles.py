@@ -10,6 +10,11 @@ from scripts.deployment.common import _selected_proof_cases
 from scripts.verification.kernel_interface_registry import load_registry
 from scripts.verification.kernel_qualification_inventory import family_cases
 from vosti_kernels.model_families.gemma3.profile import model_profiles, scope
+from vosti_kernels.model_families.gemma4.profile import model_profiles as gemma4_profiles
+
+
+def _projection_tile(wrapper, config):
+    return wrapper, config["BLOCK_M"], config["BLOCK_N"], config["BLOCK_K"]
 
 
 class FourNormContractProfileTests(unittest.TestCase):
@@ -24,15 +29,34 @@ class FourNormContractProfileTests(unittest.TestCase):
 
     def test_complete_full_swa_profiles_are_collected_by_shared_inventory(self):
         inventories, _ = load_registry()
-        for family in ("gemma3", "gemma4"):
+        for family, profiles in (("gemma3", model_profiles), ("gemma4", gemma4_profiles)):
             cases = family_cases(family, inventories[family])
             attention = [(c, constants) for c, constants in cases
                          if c["evidence"] == "conditional_relational_certificate"]
             with self.subTest(family=family):
-                self.assertEqual(len(cases), 29)
-                self.assertEqual(len(attention), 4 if family == "gemma3" else 2)
+                # The same projection tile may serve several layers or models.
+                # Each distinct tile needs exactly one case per kernel.
+                projections = {"linear", "qkv_linear"}
+                tiles = {
+                    _projection_tile(launch["wrapper"], launch["config"])
+                    for profile in profiles() for launch in profile["launches"]
+                    if launch["wrapper"] in projections
+                }
+                self.assertCountEqual(
+                    [_projection_tile(c["wrapper"], k)
+                     for c, k in cases if c["wrapper"] in projections],
+                    tiles,
+                )
+                self.assertEqual(len(cases) - len(tiles), 22 if family == "gemma3" else 24)
+                self.assertEqual(len(attention), 4 if family == "gemma3" else 3)
                 self.assertEqual({c["wrapper"] for c, _ in attention},
-                                 {"paged_attention", "paged_attention_swa"})
+                                 {"gqa_split", "paged_attention_swa"})
+                split = {(k["PACK"], k["D_HEAD"]) for c, k in cases if c["wrapper"] == "gqa_split"}
+                self.assertEqual(split, {(2, 128), (2, 256)} if family == "gemma3" else {(8, 512), (16, 512)})
+                self.assertEqual({k["D_HEAD"] for c, k in cases if c["wrapper"] == "gqa_merge"},
+                                 {dim for _, dim in split})
+                self.assertEqual({k["D_HEAD"] for c, k in attention if c["wrapper"] == "paged_attention_swa"},
+                                 {128, 256} if family == "gemma3" else {256})
 
     def test_handwritten_semantics_does_not_dispatch_profile_widths(self):
         source = "".join((ROOT / "src/proof/model/four_norm_gated" / name).read_text() for name in

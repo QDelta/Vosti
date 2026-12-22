@@ -33,9 +33,9 @@ def test_python_consumers_share_page_size_and_eos_bound():
     from vosti_kernels import physical, serving_workload
     from scripts.determinism_tests import vosti_worker
     from scripts.serving_benchmark.workloads import sharegpt
-    from triton_kernels import fattn_paged, fattn_paged_swa
+    from triton_kernels import fattn_paged, fattn_paged_swa, gqa_split
 
-    for consumer in (physical, serving_workload, vosti_worker, sharegpt, fattn_paged, fattn_paged_swa):
+    for consumer in (physical, serving_workload, vosti_worker, sharegpt, fattn_paged, fattn_paged_swa, gqa_split):
         assert consumer.PAGE_SIZE == PAGE_SIZE
     assert serving_workload.make_graph_warmup_prompt_ids.__kwdefaults__["block_size"] == PAGE_SIZE
     rust = (ROOT / "src/exec/request_state.rs").read_text()

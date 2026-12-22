@@ -7,8 +7,6 @@ import json
 from pathlib import Path
 import subprocess
 
-
-
 EVIDENCE_KIND = "empirical_falsification_not_formal_proof"
 BACKEND_REQUIREMENTS_SCHEMA = "vosti.backend-requirements.v2"
 _PROOF_INDEPENDENT_CONFIG_FIELDS = frozenset({"num_warps", "num_stages"})
@@ -54,6 +52,11 @@ def canonical_bytes(value: object) -> bytes:
     return json.dumps(
         value, sort_keys=True, separators=(",", ":"), allow_nan=False
     ).encode("utf-8")
+
+
+def same_record(left: object, right: object) -> bool:
+    """Use the seal's JSON semantics. Python equality conflates True, 1 and 1.0."""
+    return canonical_bytes(left) == canonical_bytes(right)
 
 
 def digest(value: object) -> str:
@@ -184,12 +187,12 @@ def validate_backend_requirement_manifest(
     }
     if digest(manifest_body) != manifest.get("manifest_sha256"):
         raise ValueError("backend requirement manifest digest is invalid")
-    if manifest.get("kernel") != {
+    if not same_record(manifest.get("kernel"), {
         "source": source,
         "source_sha256": source_sha256,
         "name": kernel,
         "specialization": specialization,
-    }:
+    }):
         raise ValueError("backend requirement manifest names the wrong proof case")
     physical_dtypes = manifest.get("physical_float_dtypes")
     if (
@@ -254,7 +257,7 @@ def validate_backend_qualification_report(
         raise ValueError("backend report has no tested device index")
     if report.get("candidate_sha256") != candidate.get("candidate_sha256"):
         raise ValueError("backend report was produced for a different candidate")
-    if report.get("environment") != candidate.get("environment"):
+    if not same_record(report.get("environment"), candidate.get("environment")):
         raise ValueError("backend report environment differs from candidate")
     results = report.get("results")
     if not isinstance(results, list):
@@ -286,7 +289,7 @@ def validate_backend_qualification_report(
     if failed:
         raise ValueError(f"backend qualification failed: {failed}")
     for requirement_id, result in by_id.items():
-        if result.get("launch_meta_configs") != required_contexts[requirement_id]:
+        if not same_record(result.get("launch_meta_configs"), required_contexts[requirement_id]):
             raise ValueError(
                 "backend qualification launch-meta coverage differs from "
                 f"the sealed plan for {requirement_id}"

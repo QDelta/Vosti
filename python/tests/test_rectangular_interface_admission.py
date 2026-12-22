@@ -38,7 +38,7 @@ def audit(manifest, name, *, pin=None):
 def test_all_static_implementations_have_checked_consumers_and_admit(interface):
     manifest = load_rectangular_interface(interface)
     assert len(manifest["inventory_contributions"]) == {
-        "linear": 13, "qkv": 4, "rms_norm": 3, "residual_rms_norm": 3,
+        "linear": 7, "qkv": 5, "rms_norm": 3, "residual_rms_norm": 3,
         "offset_rms_norm": 2, "add": 1, "silu_mul": 1, "gelu_tanh_mul": 1,
         "scale": 1, "softcap": 1, "embedding": 4, "scaled_embedding": 3,
         "head_rms_norm": 10, "offset_head_rms_norm": 5, "rotary": 3}[interface]
@@ -55,6 +55,20 @@ def test_all_static_implementations_have_checked_consumers_and_admit(interface):
     def identity(items):
         return [(c["source"], c["kernel"], constants, sorted(families)) for c, constants, families in items]
     assert identity(selected_cases(interface)) == identity(independently_collected)
+
+
+@pytest.mark.parametrize("mutation", ["geometry", "module"])
+def test_rectangular_execution_must_match_its_dispatch_branch(mutation):
+    manifest = load_rectangular_interface("head_rms_norm")
+    case = cases(manifest)[0]
+    item = next(entry for entry in manifest["interfaces"]
+                if all(case["specialization"][k] == v for k, v in entry["geometry"].items()))
+    if mutation == "geometry":
+        item["geometry"]["D"] *= 1.0
+    else:
+        item["module"] = "geometry_dynamic"
+    with pytest.raises(ValueError, match="geometry branch"):
+        validate_rectangular_interface_case(case, manifest)
 
 
 @pytest.mark.parametrize("mutation", ["digest", "tile", "source", "duplicate", "missing_goal", "execution"])

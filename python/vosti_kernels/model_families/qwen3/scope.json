@@ -36,12 +36,13 @@
         {"wrapper": "store_kv_cache", "sites": ["store_k", "store_v"], "key": {"kvd": 1024}, "config": {"KVD": 1024, "BLOCK_M": 1, "num_warps": 4, "num_stages": 3}},
         {"wrapper": "rotary_embed", "sites": ["rotary_embed_q", "rotary_embed_k"], "key": {"width": 128}, "config": {"D": 128, "HD": 64, "BLOCK_M": 1, "num_warps": 4, "num_stages": 3}},
         {"wrapper": "qkv_linear", "sites": ["qkv_projection"], "key": {"q_width": 2048, "kv_width": 1024, "k": 1024}, "config": {"BLOCK_M": 16, "BLOCK_N": 32, "BLOCK_K": 128, "num_warps": 2, "num_stages": 3}},
-        {"wrapper": "linear", "sites": ["hidden_to_hidden"], "key": {"n": 1024, "k": 1024}, "config": {"BLOCK_M": 16, "BLOCK_N": 64, "BLOCK_K": 64, "num_warps": 2, "num_stages": 4}},
-        {"wrapper": "linear", "sites": ["o_projection"], "key": {"n": 1024, "k": 2048}, "config": {"BLOCK_M": 16, "BLOCK_N": 64, "BLOCK_K": 64, "num_warps": 2, "num_stages": 4}},
-        {"wrapper": "linear", "sites": ["gate_up_projection"], "key": {"n": 6144, "k": 1024}, "config": {"BLOCK_M": 128, "BLOCK_N": 128, "BLOCK_K": 64, "num_warps": 8, "num_stages": 4}},
-        {"wrapper": "linear", "sites": ["down_projection"], "key": {"n": 1024, "k": 3072}, "config": {"BLOCK_M": 16, "BLOCK_N": 16, "BLOCK_K": 128, "num_warps": 2, "num_stages": 3}},
-        {"wrapper": "linear", "sites": ["model_matmul_0"], "key": {"n": 151936, "k": 1024}, "config": {"BLOCK_M": 16, "BLOCK_N": 64, "BLOCK_K": 64, "num_warps": 2, "num_stages": 4}},
-        {"wrapper": "paged_attention", "sites": ["paged_attention"], "key": {"head_dim": 128}, "config": {"BLOCK_M": 16, "BLOCK_N": 64, "num_warps": 4, "num_stages": 2, "D_HEAD": 128}}
+        {"wrapper": "linear", "sites": ["hidden_to_hidden"], "key": {"n": 1024, "k": 1024}, "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 256, "num_warps": 4, "num_stages": 3}},
+        {"wrapper": "linear", "sites": ["o_projection"], "key": {"n": 1024, "k": 2048}, "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 256, "num_warps": 4, "num_stages": 3}},
+        {"wrapper": "linear", "sites": ["gate_up_projection"], "key": {"n": 6144, "k": 1024}, "config": {"BLOCK_M": 64, "BLOCK_N": 128, "BLOCK_K": 64, "num_warps": 4, "num_stages": 4}},
+        {"wrapper": "linear", "sites": ["down_projection"], "key": {"n": 1024, "k": 3072}, "config": {"BLOCK_M": 64, "BLOCK_N": 32, "BLOCK_K": 256, "num_warps": 4, "num_stages": 3}},
+        {"wrapper": "linear", "sites": ["model_matmul_0"], "key": {"n": 151936, "k": 1024}, "config": {"BLOCK_M": 16, "BLOCK_N": 64, "BLOCK_K": 128, "num_warps": 2, "num_stages": 3}},
+        {"wrapper": "gqa_split", "sites": ["gqa_split"], "key": {"head_dim": 128, "pack": 2}, "config": {"PACK": 2, "SPLITS": 4, "D_HEAD": 128, "BLOCK_M": 64, "BLOCK_N": 64, "num_warps": 4, "num_stages": 2}},
+        {"wrapper": "gqa_merge", "sites": ["gqa_merge"], "key": {"head_dim": 128}, "config": {"SPLITS": 4, "D_HEAD": 128, "BLOCK": 1, "num_warps": 1, "num_stages": 1}}
       ]
     },
     {
@@ -75,12 +76,13 @@
         {"wrapper": "qk_norm", "sites": ["k_norm"], "key": {"heads": 8, "head_dim": 128}, "config": {"H": 8, "D": 128, "BLOCK_M": 1, "num_warps": 4, "num_stages": 3}},
         {"wrapper": "store_kv_cache", "sites": ["store_k", "store_v"], "key": {"kvd": 1024}, "config": {"KVD": 1024, "BLOCK_M": 1, "num_warps": 4, "num_stages": 3}},
         {"wrapper": "rotary_embed", "sites": ["rotary_embed_q", "rotary_embed_k"], "key": {"width": 128}, "config": {"D": 128, "HD": 64, "BLOCK_M": 1, "num_warps": 4, "num_stages": 3}},
-        {"wrapper": "qkv_linear", "sites": ["qkv_projection"], "key": {"q_width": 4096, "kv_width": 1024, "k": 4096}, "config": {"BLOCK_M": 32, "BLOCK_N": 64, "BLOCK_K": 256, "num_warps": 4, "num_stages": 3}},
-        {"wrapper": "linear", "sites": ["hidden_to_hidden", "o_projection"], "key": {"n": 4096, "k": 4096}, "config": {"BLOCK_M": 32, "BLOCK_N": 32, "BLOCK_K": 256, "num_warps": 4, "num_stages": 3}},
-        {"wrapper": "linear", "sites": ["gate_up_projection"], "key": {"n": 24576, "k": 4096}, "config": {"BLOCK_M": 64, "BLOCK_N": 128, "BLOCK_K": 64, "num_warps": 4, "num_stages": 4}},
-        {"wrapper": "linear", "sites": ["down_projection"], "key": {"n": 4096, "k": 12288}, "config": {"BLOCK_M": 32, "BLOCK_N": 128, "BLOCK_K": 64, "num_warps": 4, "num_stages": 4}},
+        {"wrapper": "qkv_linear", "sites": ["qkv_projection"], "key": {"q_width": 4096, "kv_width": 1024, "k": 4096}, "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 128, "num_warps": 4, "num_stages": 3}},
+        {"wrapper": "linear", "sites": ["hidden_to_hidden", "o_projection"], "key": {"n": 4096, "k": 4096}, "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 256, "num_warps": 4, "num_stages": 3}},
+        {"wrapper": "linear", "sites": ["gate_up_projection"], "key": {"n": 24576, "k": 4096}, "config": {"BLOCK_M": 128, "BLOCK_N": 256, "BLOCK_K": 64, "num_warps": 8, "num_stages": 4}},
+        {"wrapper": "linear", "sites": ["down_projection"], "key": {"n": 4096, "k": 12288}, "config": {"BLOCK_M": 64, "BLOCK_N": 64, "BLOCK_K": 256, "num_warps": 4, "num_stages": 3}},
         {"wrapper": "linear", "sites": ["model_matmul_0"], "key": {"n": 151936, "k": 4096}, "config": {"BLOCK_M": 32, "BLOCK_N": 128, "BLOCK_K": 64, "num_warps": 4, "num_stages": 4}},
-        {"wrapper": "paged_attention", "sites": ["paged_attention"], "key": {"head_dim": 128}, "config": {"BLOCK_M": 16, "BLOCK_N": 64, "num_warps": 4, "num_stages": 2, "D_HEAD": 128}}
+        {"wrapper": "gqa_split", "sites": ["gqa_split"], "key": {"head_dim": 128, "pack": 4}, "config": {"PACK": 4, "SPLITS": 4, "D_HEAD": 128, "BLOCK_M": 64, "BLOCK_N": 64, "num_warps": 4, "num_stages": 2}},
+        {"wrapper": "gqa_merge", "sites": ["gqa_merge"], "key": {"head_dim": 128}, "config": {"SPLITS": 4, "D_HEAD": 128, "BLOCK": 1, "num_warps": 1, "num_stages": 1}}
       ]
     }
   ],
@@ -268,9 +270,12 @@
       }
     },
     {
-      "wrapper": "paged_attention",
-      "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-      "outputs": ["o"],
+      "wrapper": "gqa_split",
+      "kernel": "split_attention",
+      "outputs": [
+        "o",
+        "lse"
+      ],
       "evidence": "conditional_relational_certificate",
       "bridge": {
         "source_spans": [
@@ -280,11 +285,35 @@
           {"path": "src/boundary/tensor_runtime.rs", "name": "boundary::tensor_runtime::paged_cache_geometry", "digest": "1c88908932b475d978e53e125831d5cb0e06e23dc86cfaaee6ca4387ec7dc187"},
           {"path": "src/boundary/tensor_runtime.rs", "name": "boundary::tensor_runtime::paged_attention_launch_ready", "digest": "e9cc46cda1db9219948ccd53af564e337aebd0a5173b4c90fc964b92c0e2550b"},
           {"path": "src/boundary/tensor_runtime.rs", "name": "boundary::tensor_runtime::paged_attention", "digest": "460a41fd2f7d31f8d583b9eb3f55dcd6650be11e8a38bd79e8c871386941063c"},
-          {"path": "python/vosti_kernels/kernels.py", "name": "vosti_kernels::paged_attention_from_verified_caller", "digest": "c4104019c79fb98b66a7fb9e7aec0721f916e4f9761efc580cb0653353f2924a"},
-          {"path": "kernels/triton_kernels/fattn_paged.py", "name": "fattn_paged::physical_launch_adapter", "digest": "980c96b7be0630336b3c7efc735c862abad159743a8865a9a5121bf369dcc5e7"},
-          {"path": "kernels/triton_kernels/runtime_contracts.py", "name": "runtime_contracts::dense_launch_tensors", "digest": "7ee80dc1851efe6b4ce976614a92a3d556679fe4d65a9bc755fa95d43f18da01"}
+          {"path": "python/vosti_kernels/kernels.py", "name": "vosti_kernels::paged_attention_from_verified_caller", "digest": "70eedf45730bbc85cae6d0edc3af3a49c0fa819148889ee60093fe896a35c132"},
+          {"path": "kernels/triton_kernels/gqa_split.py", "name": "gqa_split::physical_launch_adapter", "digest": "3a0fdb89eae0286f3cf88356257b5f11a71387dd1fcd464fb78d7c62d311caf7"},
+          {"path": "kernels/triton_kernels/runtime_contracts.py", "name": "runtime_contracts::dense_launch_tensors", "digest": "7ee80dc1851efe6b4ce976614a92a3d556679fe4d65a9bc755fa95d43f18da01"},
+          {"path": "python/vosti_kernels/dense_launch_plan.py", "name": "dense_launch_plan::attention_stages", "digest": "b7defbebc051b4b2b7c28ce3acc512f77e4d4088ead88aae888ec0fe0a045d38"}
         ],
-        "kernel_annotation_digest": "cdfe38255a104c2dd518b01fd02851467bb4bb788606a984a28de1ee21210aa7"
+        "kernel_annotation_digest": "78abaca905e21d7743dad1857d662686c4a663b0363274ae8e066a64546ada13"
+      }
+    },
+    {
+      "wrapper": "gqa_merge",
+      "kernel": "merge_attention",
+      "outputs": [
+        "output"
+      ],
+      "evidence": "regional_certificate",
+      "bridge": {
+        "source_spans": [
+          {"path": "src/boundary/tensor_runtime.rs", "name": "boundary::tensor_runtime::paged_attention_repr", "digest": "f7ec9b3c1992d9270cb7376f18a1595f823c336b9957b0c28498d1a0e463ab4d"},
+          {"path": "src/boundary/tensor_runtime.rs", "name": "boundary::tensor_runtime::paged_attention_numeric_domain", "digest": "4216f0d24549fce2b539054ba52095d56fbeda3d3e352b10ba2e1fb25605dbb6"},
+          {"path": "src/boundary/tensor_runtime.rs", "name": "boundary::tensor_runtime::paged_attention_metadata_ready", "digest": "d256f348371733c2f1a0e20186ae44fe3d19e9a4a1f4c65b112812f41ef644aa"},
+          {"path": "src/boundary/tensor_runtime.rs", "name": "boundary::tensor_runtime::paged_cache_geometry", "digest": "1c88908932b475d978e53e125831d5cb0e06e23dc86cfaaee6ca4387ec7dc187"},
+          {"path": "src/boundary/tensor_runtime.rs", "name": "boundary::tensor_runtime::paged_attention_launch_ready", "digest": "e9cc46cda1db9219948ccd53af564e337aebd0a5173b4c90fc964b92c0e2550b"},
+          {"path": "src/boundary/tensor_runtime.rs", "name": "boundary::tensor_runtime::paged_attention", "digest": "460a41fd2f7d31f8d583b9eb3f55dcd6650be11e8a38bd79e8c871386941063c"},
+          {"path": "python/vosti_kernels/kernels.py", "name": "vosti_kernels::paged_attention_from_verified_caller", "digest": "70eedf45730bbc85cae6d0edc3af3a49c0fa819148889ee60093fe896a35c132"},
+          {"path": "kernels/triton_kernels/gqa_merge.py", "name": "gqa_merge::physical_launch_adapter", "digest": "987b27ebcb09493a52f066f379a7d8c0f348732e9503075577bf2601ccb5b326"},
+          {"path": "kernels/triton_kernels/runtime_contracts.py", "name": "runtime_contracts::dense_launch_tensors", "digest": "7ee80dc1851efe6b4ce976614a92a3d556679fe4d65a9bc755fa95d43f18da01"},
+          {"path": "python/vosti_kernels/dense_launch_plan.py", "name": "dense_launch_plan::attention_stages", "digest": "b7defbebc051b4b2b7c28ce3acc512f77e4d4088ead88aae888ec0fe0a045d38"}
+        ],
+        "kernel_annotation_digest": "6601b1310600c0e4806113cde8707760c04479afbe0465644acdcda7e6f59d0e"
       }
     }
   ]

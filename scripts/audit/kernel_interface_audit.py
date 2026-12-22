@@ -37,70 +37,101 @@ def _case_identity(case):
     return canonical_digest({key: case[key] for key in ("source", "kernel", "constants")})
 
 
-def _goal_inventory(cases, roles):
+def _goal_inventory(cases, roles, prefix="raw"):
     """Expected labels come from source-inventory role bindings, not receipts."""
     result = {}
     for contract, constants, _ in cases:
         binding = required_kernel_goal_bindings(contract)
         require(set(roles) <= set(binding), "source inventory lacks required proof roles")
         result[_case_identity(dict(source=contract["source"], kernel=contract["kernel"], constants=constants))] = {
-            "raw_" + binding[role] for role in roles}
+            prefix + "_" + binding[role] for role in roles}
     return result
 
 
-def attention_inventory_from_source(qualification, root):
-    """Read declarative profile/alternative coverage without importing kernels.
+def _attention_page_size(root):
+    """Check the host adapter and both deployed KV readers without importing them."""
+    kernels = root / "kernels/triton_kernels"
+    shared = ast.parse((kernels / "constants.py").read_text())
+    pages = [ast.literal_eval(node.value) for node in shared.body
+             if isinstance(node, ast.Assign) and len(node.targets) == 1
+             and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "PAGE_SIZE"]
+    require(len(pages) == 1 and type(pages[0]) is int and pages[0] == 64,
+            "missing or incompatible literal attention page size")
+    for filename in ("gqa_split.py", "fattn_paged_swa.py", "attention_inputs.py"):
+        tree = ast.parse((kernels / filename).read_text())
+        imports = [node for node in tree.body if isinstance(node, ast.ImportFrom)
+                   and node.module == "triton_kernels.constants" and node.level == 0]
+        require(len(imports) == 1 and any(alias.name == "PAGE_SIZE" and alias.asname is None
+                                         for alias in imports[0].names),
+                "attention must import the shared page size")
+        require(not any(isinstance(node, ast.Name) and node.id == "PAGE_SIZE"
+                        and isinstance(node.ctx, ast.Store) for node in ast.walk(tree)),
+                "attention must not redefine the shared page size")
+    return pages[0]
 
-    The fixed page size is declared in the shared constants module; alternatives
-    remain literal declarations in the kernel file. Check the import link too.
-    No Python evaluation, source verifier, Torch, or GPU is needed by this gate.
-    """
-    tree = ast.parse((root / "kernels/triton_kernels/fattn_paged.py").read_text())
-    shared = ast.parse((root / "kernels/triton_kernels/constants.py").read_text())
-    imports = [node for node in tree.body if isinstance(node, ast.ImportFrom)
-               and node.module == "triton_kernels.constants" and node.level == 0]
-    require(len(imports) == 1 and any(alias.name == "PAGE_SIZE" and alias.asname is None
-                                     for alias in imports[0].names),
-            "attention must import the shared page size")
-    require(not any(isinstance(node, ast.Name) and node.id == "PAGE_SIZE"
-                    and isinstance(node.ctx, ast.Store) for node in ast.walk(tree)),
-            "attention must not redefine the shared page size")
-    literals = {}
-    for module, names in ((tree, {"CONFIGS"}), (shared, {"PAGE_SIZE"})):
-        for node in module.body:
-            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-                name = node.targets[0].id
-                if name in names:
-                    require(name not in literals, "duplicate attention inventory declaration")
-                    literals[name] = ast.literal_eval(node.value)
-    require(set(literals) == {"PAGE_SIZE", "CONFIGS"} and type(literals["PAGE_SIZE"]) is int
-            and literals["PAGE_SIZE"] > 0, "missing literal attention inventory")
-    page_size = literals["PAGE_SIZE"]
+
+def _check_attention_launches(profile, page_size):
+    """Independently bind global and local attention to the model's head geometry."""
+    model = profile["model"]
+    dim = model.get("global_head_dim", model["head_dim"])
+    heads = model["num_attention_heads"]
+    groups = model.get("num_global_key_value_heads", model["num_key_value_heads"])
+    require(all(type(x) is int and x > 0 for x in (dim, groups, heads)) and heads % groups == 0,
+            "incomplete query group")
+    pack = heads // groups
+    stages = [x for x in profile["launches"] if x["wrapper"] in {"gqa_split", "gqa_merge"}]
+    require([x["wrapper"] for x in stages] == ["gqa_split", "gqa_merge"],
+            "missing or duplicate split GQA stage")
+    split, merge = stages
+    require(all(type(v) is int and v > 0 for stage in stages for section in ("key", "config")
+                for v in stage[section].values())
+            and split["key"] == {"head_dim": dim, "pack": pack}
+            and merge["key"] == {"head_dim": dim}
+            and all(x["config"]["D_HEAD"] == dim and x["config"]["SPLITS"] == 4 for x in stages)
+            and split["config"]["PACK"] == pack and split["config"]["BLOCK_N"] == page_size
+            and merge["config"]["BLOCK"] == 1, "profile and split GQA layout differ")
+
+    sliding = [x for x in profile["launches"] if x["wrapper"] == "paged_attention_swa"]
+    window = model.get("sliding_window")
+    expected_count = 1 if window is not None else 0
+    require(len(sliding) == expected_count, "missing, duplicate or unexpected sliding attention")
+    if sliding:
+        key, config = sliding[0]["key"], sliding[0]["config"]
+        # The local layers can use a different KV grouping from the global ones.
+        local_dim, local_groups = model["head_dim"], model["num_key_value_heads"]
+        dimensions = (window, local_dim, local_groups, *key.values(), *config.values())
+        require(all(type(x) is int and x > 0 for x in dimensions)
+                and heads % local_groups == 0
+                and key == {"head_dim": local_dim, "window_size": window}
+                and config.get("D_HEAD") == local_dim
+                and "BLOCK_N" in config and page_size % config["BLOCK_N"] == 0,
+                "profile and sliding-attention layout differ")
+
+
+def attention_inventory_from_source(qualification, root):
+    """Enumerate exact deployed specializations independently from the code generator."""
+    page_size = _attention_page_size(root)
     selected = {}
-    def constants(config):
-        return {key: value for key, value in config.items() if key not in {"num_warps", "num_stages"}}
-    def add(contract, config, family):
-        values = {**constants(config), "PAGE_BLOCK_SIZE": page_size}
-        key = (contract["source"], contract["kernel"], json.dumps(values, sort_keys=True, allow_nan=False))
-        if key in selected:
-            require(selected[key][0]["source_sha256"] == contract["source_sha256"], "contributor source disagreement")
-        selected.setdefault(key, (contract, values, set()))[2].add(family)
     for family, entry in sorted(qualification.items()):
         scope = load_scope(root / entry["scope"])
         contracts = {c["wrapper"]: c for c in scope["kernel_contracts"]}
         for profile in scope["model_profiles"]:
+            _check_attention_launches(profile, page_size)
             for launch in profile["launches"]:
                 contract = contracts[launch["wrapper"]]
-                if contract["evidence"] != "conditional_relational_certificate":
+                wrapper = contract["wrapper"]
+                if wrapper not in {"gqa_split", "gqa_merge", "paged_attention_swa"}:
+                    require(contract["evidence"] != "conditional_relational_certificate", "unknown attention reader")
                     continue
-                add(contract, launch["config"], family)
-                if entry["inventory"] == "contract_catalog":
-                    require(contract["source"] == "fattn_paged.py", "unknown contract-catalog attention inventory")
-                    for alternative in literals["CONFIGS"]:
-                        require(type(alternative["BLOCK_N"]) is int and alternative["BLOCK_N"] > 0,
-                                "invalid alternative attention tile")
-                        if page_size % alternative["BLOCK_N"] == 0:
-                            add(contract, {**alternative, "D_HEAD": launch["config"]["D_HEAD"]}, family)
+                evidence = "regional_certificate" if wrapper == "gqa_merge" else "conditional_relational_certificate"
+                require(contract["evidence"] == evidence, "wrong attention proof role")
+                constants = {k: v for k, v in launch["config"].items() if k not in {"num_warps", "num_stages"}}
+                if wrapper != "gqa_merge":
+                    constants["PAGE_BLOCK_SIZE"] = page_size
+                key = (contract["source"], contract["kernel"], json.dumps(constants, sort_keys=True, allow_nan=False))
+                if key in selected:
+                    require(selected[key][0]["source_sha256"] == contract["source_sha256"], "contributor source disagreement")
+                selected.setdefault(key, (contract, constants, set()))[2].add(family)
     return [selected[key] for key in sorted(selected)]
 
 
@@ -343,8 +374,8 @@ def validate_attention_interface(name, descriptor, manifest, expected_digest, ca
     running the source verifier or checking the Verus adapter bodies.
     """
     require(canonical_digest(manifest) == expected_digest, "reviewed interface receipt differs")
-    require(set(manifest) == {"schema_version", "kind", "generated_body_sha256", "interfaces", "inventory_contributions"}
-            and manifest["schema_version"] == 1
+    require(set(manifest) == {"schema_version", "kind", "generated_body_sha256", "interfaces", "split_gqa", "inventory_contributions"}
+            and manifest["schema_version"] == 3
             and manifest["kind"] == "geometry_dispatched_attention_interfaces", "unsupported catalog schema")
     path = root / descriptor["generated"]
     body = path.read_text()
@@ -367,11 +398,42 @@ def validate_attention_interface(name, descriptor, manifest, expected_digest, ca
     by_execution = {item["execution_identity"]: item for item in contributions}
     require(len(by_execution) == len(contributions), "duplicate contribution execution")
     records, used, modules = {}, set(), set()
+    # One checked split module per packing ratio and vector width. The merge
+    # theorem is imported once per width and shared across those split modules.
+    require(isinstance(manifest["split_gqa"], list) and manifest["split_gqa"], "missing split GQA stages")
+    widths = {"split": set(), "merge": set()}
+    for item in manifest["split_gqa"]:
+        require(isinstance(item, dict)
+                and set(item) == {"stage", "head_dim", "pack", "raw", "checked_adapter_sha256"}
+                and item["stage"] in widths and type(item["head_dim"]) is int and item["head_dim"] > 0,
+                "invalid split GQA stage")
+        stage, dim, pack = item["stage"], item["head_dim"], item["pack"]
+        geometry = {"D_HEAD": dim, "SPLITS": 4}
+        module = f"{stage}_d{dim}"
+        widths[stage].add(dim)
+        if stage == "split":
+            require(type(pack) is int and pack > 0, "invalid split GQA packing")
+            module += f"_p{pack}"
+            geometry.update(PACK=pack, PAGE_BLOCK_SIZE=64, BLOCK_N=64)
+            roles = ("batch", "selected")
+        else:
+            require(pack is None, "merge must be independent of query packing")
+            geometry.update(BLOCK=1)
+            roles = ("batch",)
+        require(module in parts and module not in modules, "missing or duplicate split GQA module")
+        modules.add(module)
+        raw, adapter = parts[module]
+        inventory = [c for c in cases if c[0]["wrapper"] == "gqa_" + stage]
+        _validate_static_interface(item["raw"], raw, adapter, item["checked_adapter_sha256"],
+            by_execution=by_execution, used=used, records=records, name=name, path=path,
+            module=module, geometry=geometry, expected_goals=_goal_inventory(inventory, roles, stage))
+    require(widths["split"] == widths["merge"], "unpaired split GQA widths")
+    sliding = [c for c in cases if c[0]["wrapper"] == "paged_attention_swa"]
     for interface in manifest["interfaces"]:
         require(set(interface) == {"head_dim", "sliding_window", "raw", "checked_adapter_sha256"}
                 and type(interface["head_dim"]) is int and interface["head_dim"] > 0
-                and type(interface["sliding_window"]) is bool, "invalid geometry interface")
-        module = f'{"swa" if interface["sliding_window"] else "full"}_d{interface["head_dim"]}'
+                and interface["sliding_window"] is True, "invalid sliding attention interface")
+        module = f'swa_d{interface["head_dim"]}'
         require(module in parts and module not in modules, "missing or duplicate geometry module")
         modules.add(module)
         raw_body, adapter_body = parts[module]
@@ -379,9 +441,18 @@ def validate_attention_interface(name, descriptor, manifest, expected_digest, ca
         _validate_static_interface(raw, raw_body, adapter_body, interface["checked_adapter_sha256"],
             by_execution=by_execution, used=used, records=records, name=name, path=path,
             module=module, geometry={"D_HEAD": interface["head_dim"]},
-            expected_goals=_goal_inventory(cases, ("batch", "selected")))
+            expected_goals=_goal_inventory(sliding, ("batch", "selected")))
     require(used == set(by_execution), "uncovered static contribution")
     require(modules == set(parts), "unrecorded generated module")
+    # Different head geometries have different raw types. Compare the
+    # premise inventories for the same kernel and goal across those modules.
+    premises = {}
+    for record in records.values():
+        theory = record["theory"]
+        key = (theory["kernel"], theory["symbol_prefix"])
+        conditions = theory["analyzer_conditions"]
+        require(premises.setdefault(key, conditions) == conditions,
+                "attention specializations expose different analyzer premises")
     actual = {item["identity"] for item in scan_rust_item_records(path) if item["category"] == "proof-trusted"}
     require(actual == set(records), "imported raw proof inventory is not closed")
     consumers = local_checked_consumers(path, set(records))

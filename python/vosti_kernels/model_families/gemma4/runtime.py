@@ -9,6 +9,7 @@ from types import MappingProxyType
 import torch
 
 from ... import rotary, primitive_runtime
+from ...kernels import launch_full_attention
 from ...static_runtime import StaticPrimitiveRuntime, QualifiedPrimitiveRuntime, load_family_runtime
 from . import profile, deployment
 from .loader import config_from_runtime_dict, FULL_ATTENTION, SLIDING_ATTENTION
@@ -101,13 +102,15 @@ class Runtime(StaticPrimitiveRuntime):
         return tuple(results)
 
     def paged_attention(self, q, k_cache, v_cache, step, *, attention_kind, value_checks=True):
-        self._kind(attention_kind)
+        geometry, _ = self._kind(attention_kind)
         args = (q, k_cache, v_cache, step.cu_seqlens_q, step.cu_seqlens_k,
                 step.max_seqlen_q, step.max_seqlen_k)
         common = dict(softmax_scale=1.0, block_table=step.block_table, value_checks=value_checks)
         if attention_kind == FULL_ATTENTION:
-            return self._modules["fattn_paged"].fattn_varlen_paged_fwd_block_ptr(*args,
-                launch_config=self._config_for("full_attention"), **common)
+            return launch_full_attention(
+                self, self.verified_for(q), *args, heads=geometry.query_heads,
+                kv_heads=geometry.kv_heads, head_dim=geometry.head_dim, **common,
+            )
         return self._modules["fattn_paged_swa"].fattn_varlen_paged_swa(*args,
             window_size=self._config["sliding_window"],
             launch_config=self._config_for("sliding_attention"), **common)

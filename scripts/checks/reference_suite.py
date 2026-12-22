@@ -38,6 +38,7 @@ from scripts.checks.reference import (  # noqa: E402
     _combine_error_summaries,
     _load_reference_model,
     _sha256_file,
+    _threshold,
     _write_json_report,
 )
 from scripts.determinism_tests.protocol import (  # noqa: E402
@@ -390,13 +391,9 @@ def main() -> None:
     parser.add_argument("summary", type=Path)
     parser.add_argument("--model", type=Path)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--min-reference-margin", type=float, default=0.1)
-    parser.add_argument("--max-logit-abs-error", type=float, default=1.0)
+    parser.add_argument("--min-reference-margin", type=_threshold, default=0.1)
+    parser.add_argument("--max-logit-abs-error", type=_threshold, default=1.0)
     args = parser.parse_args()
-    if args.min_reference_margin < 0.0:
-        parser.error("--min-reference-margin must be nonnegative")
-    if args.max_logit_abs_error < 0.0:
-        parser.error("--max-logit-abs-error must be nonnegative")
     output_path = args.output.expanduser().resolve()
     if output_path.exists():
         parser.error("--output already exists")
@@ -417,7 +414,7 @@ def main() -> None:
     )
 
     device = torch.device(os.environ.get("CUDA_DEVICE", "cuda:0"))
-    model, language_model = _load_reference_model(family, model_path, device)
+    model = _load_reference_model(family, model_path, device)
     context_reports = []
     all_pairs = []
     minimum_margin = float("inf")
@@ -425,7 +422,7 @@ def main() -> None:
         for context, observations in contexts.items():
             input_ids = torch.tensor([context], dtype=torch.long, device=device)
             attention_mask = torch.ones_like(input_ids)
-            logits = language_model(
+            logits = model(
                 input_ids=input_ids,
                 attention_mask=attention_mask,
                 use_cache=False,
@@ -465,7 +462,7 @@ def main() -> None:
     aggregate = _combine_error_summaries(
         all_pairs, label="strict-suite Engine/reference logits"
     )
-    del language_model, model
+    del model
     gc.collect()
     torch.cuda.empty_cache()
     _checkpoint_unchanged(model_path, checkpoint)

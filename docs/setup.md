@@ -175,13 +175,16 @@ make check           # complete CPU verification, tests, audits, diagnostics
 | `uv run --locked python scripts/project.py test --suite rust` | Rust/PyO3 and shared HTTP tests; build all family examples | Locked environment and Verus |
 | `uv run --locked python scripts/project.py test --suite python` | Runtime, deployment, and experiment-tool regressions | Verus; local loopback socket permission |
 | `uv run --locked python scripts/project.py test --suite kernels` | Kernel verifier and CPU kernel regressions | Verus; CUDA-only tests skip |
-| `uv run --locked python scripts/project.py test --suite checkpoint` | Installed Gemma4-12B/31B configurations against admitted profiles | `VOSTI_MODEL_ROOT`; at least one checkpoint required |
+| `uv run --locked python scripts/project.py test --suite checkpoint` | Installed checkpoint configurations and static launch plans across all families | `VOSTI_MODEL_ROOT` with at least one supported checkpoint |
 | `make test-gpu FAMILY=<family>` | One family's device and causal-confinement checks | Explicit GPU, checkpoint, sealed bundle |
 
-`python/tests/` is the default Python CPU suite; `python/integration/` holds
-explicit local-checkpoint checks. The checkpoint command checks every installed
-Gemma4 checkpoint among the two named sizes; it does not load weights or run
-inference. CPU gates hide CUDA devices. Missing Verus fails compiler-backed
+`python/tests/` is the default Python CPU suite. The opt-in `python/integration/`
+checkpoint check uses the deployment loader for each installed profile under
+`VOSTI_MODEL_ROOT`. Directory names match the checkpoint names without regard
+to capitalization, for example `Qwen3-8B` or `gemma-4-12b-it`. It checks the
+original configuration digest, resolved field types and launch plan without
+loading weights or running inference. CPU gates hide CUDA devices.
+Missing Verus fails compiler-backed
 regression gates; missing loopback socket access fails the HTTP fixture's
 environment preflight.
 
@@ -204,7 +207,7 @@ source-identity hash.
 `make verify-kernels` checks the scoped kernel sources and runs all families'
 deployed certificate cases and generated-artifact freshness checks.
 `make check` combines both verification gates with example verification,
-CPU tests, claim linkage, the independent Qwen3 logical race pass, the bounded
+CPU tests, claim linkage, logical race checks for all families, the bounded
 suffix falsifier, and TCB-inventory freshness. Source-effort accounting is
 optional; its regeneration and freshness commands live in
 [scripts/effort](../scripts/effort/README.md). The diagnostics are not additional
@@ -252,11 +255,13 @@ the current files. TCB regeneration is separate, after source changes.
 uv run --locked python scripts/project.py diagnostics
 ```
 
-This runs `verify_qwen3_kernel_races.py` for logical write disjointness and
-`kernels/scripts/verify_suffix_independence.py` for bounded suffix-independence
-checks. They are included in `make check`, but are independent of the relational
-proof. Neither proves physical memory safety; the suffix check covers only
-its tested shapes.
+This runs `verify_deployed_kernel_races.py` for logical write disjointness
+across all families and `kernels/scripts/verify_suffix_independence.py` for
+the standalone causal reader, the sliding-window reader and both split-KV
+outputs. On a few concrete layouts the latter checks that every expected
+output is written and depends on exactly the visible keys and values for
+its row and partition. Both diagnostics run in `make check` independently
+of the relational proof. Neither establishes physical memory safety.
 
 `python3 scripts/audit/tcb.py --time` measures full-gate wall time, not core
 verifier time alone. `make clean` removes Cargo artifacts; it preserves the
@@ -306,7 +311,9 @@ Each `test-gpu` invocation runs KV-store effects, engine smoke, reference
 comparison, and causal-confinement checks sequentially. For focused checks,
 use `scripts/checks/kv_store_effect.py`, `scripts/checks/engine.py`, or
 `scripts/checks/reference.py` with the positional family and the same environment.
-See [deployment qualification](deployment.md) for what these tests cover.
+The reference command uses raw text by default. For instruction-tuned models,
+see [model-level checks](deployment.md#model-level-device-checks) for
+`--chat-prompt` and the Gemma 4 12B numerical caveat.
 Performance measurements require an idle GPU; the
 commands do not reserve it.
 
@@ -342,6 +349,15 @@ or use a CUDA allocator that lacks requested-byte statistics.
 A page covers 64 token positions across all layers. The standalone engine
 example also accepts the fraction, and uses its 32-page demonstration default
 when neither setting is supplied.
+
+For Llama 3.3 70B, BF16 weights alone occupy about 131.4 GiB. On an H200
+with 139.8 GiB available to CUDA, those weights exceed the default 90% target.
+The loader releases the separate gate and up projections as it packs each
+layer. For a four-request run with 4,096 cached tokens per request and a
+1,024-token batch budget, `VOSTI_NUM_BLOCKS=280` reserves 17,920 token slots
+at 20 MiB per page. This configuration used
+`PYTORCH_ALLOC_CONF=expandable_segments:True`. Leave room for activations
+and graph capture when increasing the batch or context length.
 
 The HTTP wrapper is intended for trusted local experiments. It binds to
 `127.0.0.1` by default and provides no authentication or TLS. Keep it on loopback

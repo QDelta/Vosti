@@ -7,6 +7,7 @@ import argparse
 import gc
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -234,36 +235,62 @@ def _cache_rows(
     return observed
 
 
-def _load_reference_model(
-    family: str,
-    model_path: Path,
-    device: torch.device,
-):
-    if family in {"qwen3", "llama3"}:
-        model = AutoModelForCausalLM.from_pretrained(
-            model_path, dtype=torch.bfloat16
-        ).to(device)
-        language_model = model
-    elif family == "gemma4":
-        from transformers import Gemma4ForConditionalGeneration
+def _threshold(value: str) -> float:
+    """NaN would silently bypass either direction of a comparison."""
+    bound = float(value)
+    if not math.isfinite(bound) or bound < 0:
+        raise argparse.ArgumentTypeError("expected a finite nonnegative threshold")
+    return bound
 
-        model = Gemma4ForConditionalGeneration.from_pretrained(
-            model_path, dtype=torch.bfloat16
-        ).to(device)
-        language_model = model
+
+def _prompt_tokens(tokenizer, prompt: str, *, chat: bool) -> tuple[str, list[int]]:
+    if chat:
+        prompt = tokenizer.apply_chat_template(
+            [{"role": "user", "content": prompt}], tokenize=False, add_generation_prompt=True
+        )
+        # The rendered template already owns BOS and turn delimiters.
+        tokens = tokenizer.encode(prompt, add_special_tokens=False)
     else:
+        tokens = tokenizer.encode(prompt)
+    if not tokens:
+        raise RuntimeError("reference prompt encoded to no tokens")
+    return prompt, [int(token) for token in tokens]
+
+
+def _check_unified_text_weights(info: dict) -> None:
+    """Only non-text embedders may be unused by the pinned Gemma 4 text path."""
+    unused = ("model.vision_embedder.", "model.embed_audio.", "model.embed_vision.")
+    unexpected = [key for key in info["unexpected_keys"] if not key.startswith(unused)]
+    if unexpected or info["missing_keys"] or info["mismatched_keys"] or info["error_msgs"]:
+        raise RuntimeError(f"Gemma 4 Unified reference failed to load exact text weights: {info}")
+
+
+def _load_reference_model(family: str, model_path: Path, device: torch.device):
+    # The Gemma conditional-generation wrappers own the tied LM head.
+    options = dict(dtype=torch.bfloat16, local_files_only=True)
+    if family in {"qwen3", "llama3"}:
+        model = AutoModelForCausalLM.from_pretrained(model_path, **options)
+    elif family == "gemma3":
         from transformers import Gemma3ForConditionalGeneration
 
-        model = Gemma3ForConditionalGeneration.from_pretrained(
-            model_path, dtype=torch.bfloat16
-        ).to(device)
-        # Text-only inference still uses the conditional-generation wrapper:
-        # it skips the vision tower when no pixels are supplied and owns the
-        # tied LM head that turns the nested text model's hidden states into
-        # logits.
-        language_model = model
-    model.eval()
-    return model, language_model
+        model = Gemma3ForConditionalGeneration.from_pretrained(model_path, **options)
+    elif family == "gemma4":
+        from transformers import Gemma4Config, Gemma4ForConditionalGeneration
+
+        config = Gemma4Config.from_pretrained(model_path, local_files_only=True)
+        if json.loads((model_path / "config.json").read_text())["model_type"] == "gemma4_unified":
+            # Transformers 5.8 supports this decoder but lacks the Unified
+            # multimodal class. Do not initialize unrelated towers at random.
+            config.audio_config = config.vision_config = None
+            model, info = Gemma4ForConditionalGeneration.from_pretrained(
+                model_path, config=config, output_loading_info=True, **options
+            )
+            _check_unified_text_weights(info)
+        else:
+            model = Gemma4ForConditionalGeneration.from_pretrained(model_path, config=config, **options)
+    else:
+        raise ValueError(f"unsupported reference model family {family!r}")
+    return model.to(device).eval()
 
 
 def _reference_sequence(
@@ -281,7 +308,7 @@ def _reference_sequence(
     list[list[tuple[np.ndarray, np.ndarray]]],
 ]:
     current_ids = torch.tensor([prompt_ids], dtype=torch.long, device=device)
-    model, language_model = _load_reference_model(family, model_path, device)
+    model = _load_reference_model(family, model_path, device)
     rows = []
     tokens = []
     margins = []
@@ -293,7 +320,7 @@ def _reference_sequence(
             attention_mask = torch.ones(
                 (1, total_length), dtype=torch.long, device=device
             )
-            outputs = language_model(
+            outputs = model(
                 input_ids=current_ids,
                 attention_mask=attention_mask,
                 past_key_values=past_key_values,
@@ -314,7 +341,7 @@ def _reference_sequence(
             current_ids = top_indices[:1].reshape(1, 1)
             total_length += 1
             del outputs, logits, row, top_values, top_indices, attention_mask
-    del language_model, model, current_ids, past_key_values
+    del model, current_ids, past_key_values
     gc.collect()
     torch.cuda.empty_cache()
     return rows, tokens, margins, kv_steps
@@ -469,29 +496,28 @@ def _compare_kv_steps(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("family", choices=tuple(FAMILIES))
-    parser.add_argument("--prompt")
+    prompts = parser.add_mutually_exclusive_group()
+    prompts.add_argument("--prompt", help="Raw completion text (the family default if omitted)")
+    prompts.add_argument("--chat-prompt", help="One user message rendered with the checkpoint chat template")
     parser.add_argument("--max-tokens", type=int, default=1)
     parser.add_argument("--check-kv", action="store_true")
-    parser.add_argument("--min-reference-margin", type=float, default=1.0)
-    parser.add_argument("--max-logit-abs-error", type=float, default=1.0)
-    parser.add_argument("--max-kv-abs-error", type=float, default=1.0)
+    parser.add_argument("--min-reference-margin", type=_threshold, default=1.0)
+    parser.add_argument("--max-logit-abs-error", type=_threshold, default=1.0)
+    parser.add_argument("--max-kv-abs-error", type=_threshold, default=1.0)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.max_tokens <= 0:
         parser.error("--max-tokens must be positive")
-    if args.min_reference_margin < 0.0:
-        parser.error("--min-reference-margin must be nonnegative")
-    if args.max_logit_abs_error < 0.0:
-        parser.error("--max-logit-abs-error must be nonnegative")
-    if args.max_kv_abs_error < 0.0:
-        parser.error("--max-kv-abs-error must be nonnegative")
     if args.output is not None and args.output.expanduser().resolve().exists():
         parser.error("--output already exists")
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is required")
 
     family = FAMILIES[args.family]
-    prompt = args.prompt or str(family["default_prompt"])
+    chat = args.chat_prompt is not None
+    prompt = args.chat_prompt if chat else args.prompt
+    if prompt is None:
+        prompt = str(family["default_prompt"])
     model_path = Path(
         os.path.expanduser(os.environ.get("MODEL_PATH", family["default_model"]))
     ).resolve()
@@ -507,10 +533,8 @@ def main() -> None:
             args.family, family, model_path
         )
     device = torch.device(os.environ.get("CUDA_DEVICE", "cuda:0"))
-    tokenizer = AutoTokenizer.from_pretrained(model_path)
-    prompt_ids = [int(token) for token in tokenizer.encode(prompt)]
-    if not prompt_ids:
-        raise RuntimeError("reference prompt encoded to no tokens")
+    tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
+    prompt, prompt_ids = _prompt_tokens(tokenizer, prompt, chat=chat)
     reference_rows, expected_tokens, reference_margins, reference_kv = (
         _reference_sequence(
             args.family,
@@ -639,6 +663,7 @@ def main() -> None:
                     "checkpoint": checkpoint,
                 },
                 "prompt": {
+                    "format": "chat" if chat else "raw",
                     "text": prompt,
                     "token_ids": prompt_ids,
                     "token_ids_sha256": hashlib.sha256(

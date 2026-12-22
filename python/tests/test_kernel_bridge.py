@@ -130,7 +130,7 @@ class KernelBridgeSurfaceTests(unittest.TestCase):
             KERNEL_ROOT / "triton_kernels" / "store_kv_cache.py"
         ).read_text(encoding="utf-8")
         cls.attention_source = (
-            KERNEL_ROOT / "triton_kernels" / "fattn_paged.py"
+            KERNEL_ROOT / "triton_kernels" / "gqa_split.py"
         ).read_text(encoding="utf-8")
         cls.runtime_contract_source = (
             KERNEL_ROOT / "triton_kernels" / "runtime_contracts.py"
@@ -201,7 +201,7 @@ class KernelBridgeSurfaceTests(unittest.TestCase):
             "store_kv_cache.py", "store_cache_kernel"
         )
         cls.attention_contract = contract_for(
-            "fattn_paged.py", "fattn_varlen_paged_fwd_block_ptr_kernel"
+            "gqa_split.py", "split_attention"
         )
         cls.init_kv_caches_bridge = runtime_bridge_for("init_kv_caches")
         cls.model_weights_bridge = runtime_bridge_for("model_weights")
@@ -238,7 +238,8 @@ class KernelBridgeSurfaceTests(unittest.TestCase):
         cls.rope_config = {"D": 128, "HD": 64, "BLOCK_M": 1}
         cls.qkv_config = {"BLOCK_M": 16, "BLOCK_N": 32, "BLOCK_K": 128}
         cls.attention_config = {
-            "BLOCK_M": 16,
+            "PACK": 2, "SPLITS": 4,
+            "BLOCK_M": 64,
             "BLOCK_N": 64,
             "D_HEAD": 128,
             "PAGE_BLOCK_SIZE": 64,
@@ -246,7 +247,7 @@ class KernelBridgeSurfaceTests(unittest.TestCase):
 
         structural = verify_annotations(
             cls.attention_source,
-            "fattn_varlen_paged_fwd_block_ptr_kernel",
+            "split_attention",
             cls.attention_config,
             goal_name="batch_invariance",
         )
@@ -255,7 +256,7 @@ class KernelBridgeSurfaceTests(unittest.TestCase):
         cls.attention_raw = structural.verified_contract
         cls.attention_selected_dataflow = prove_relational_dataflow_from_annotations(
             cls.attention_source,
-            "fattn_varlen_paged_fwd_block_ptr_kernel",
+            "split_attention",
             cls.attention_config,
             goal_name="selected_row_prefix_equivalence",
         )
@@ -445,8 +446,8 @@ class KernelBridgeSurfaceTests(unittest.TestCase):
 
     def test_attention_artifact_rejects_changed_causal_mask(self) -> None:
         mutated = self.attention_source.replace(
-            "attn_mask &= k_indices[None, :] <= (q_indices[:, None] + q_shift)",
-            "attn_mask &= k_indices[None, :] > (q_indices[:, None] + q_shift)",
+            "k_indices[None, :] <= (q_indices[:, None] // PACK + q_shift)",
+            "k_indices[None, :] > (q_indices[:, None] // PACK + q_shift)",
             1,
         )
         self.assertNotEqual(mutated, self.attention_source)
@@ -1372,7 +1373,7 @@ fn main() {{}}
     def test_selected_dataflow_qualification_rejects_identity_or_scope_drift(self) -> None:
         from ir.proof_preparation import prepare_annotation_proof
         prepared = prepare_annotation_proof(self.attention_source,
-            "fattn_varlen_paged_fwd_block_ptr_kernel", self.attention_config,
+            "split_attention", self.attention_config,
             goal_name="selected_row_prefix_equivalence")
         report = self.attention_selected_dataflow
         alignment = report.alignments[0]
@@ -1460,8 +1461,8 @@ fn main() {{}}
 
     def test_attention_bridge_rejects_reenabled_device_value_checks(self) -> None:
         mutated = self.python_source.replace(
-            "            value_checks=False,",
-            "            value_checks=True,",
+            "value_checks=False,",
+            "value_checks=True,",
             1,
         )
         self.assertNotEqual(mutated, self.python_source)
@@ -1573,17 +1574,38 @@ class ClaimLedgerTests(unittest.TestCase):
     def test_real_claim_ledger_is_closed(self) -> None:
         ledger = validate_all(deepcopy(self.surface), deepcopy(self.imports))
         self.assertEqual(len(ledger["claims"]), 3)
-        self.assertEqual(len(ledger["imports"]), 49)
-        self.assertEqual(len(ledger["proofs"]), 58)
-        self.assertEqual(len(ledger["uninterpreted"]), 127)
-        self.assertEqual(len(ledger["declaration_digests"]), 256)
+        self.assertEqual(len(ledger["imports"]), 60)
+        self.assertEqual(len(ledger["proofs"]), 69)
+        self.assertEqual(len(ledger["uninterpreted"]), 146)
+        self.assertEqual(len(ledger["declaration_digests"]), 286)
+        prefix = "boundary::backend_certificates::attention::"
+        self.assertEqual({name.split("::")[-1] for name in ledger["imports"]
+                          if name.startswith((prefix + "split_", prefix + "merge_"))}, {
+            "split_batch_invariance_certificate",
+            "split_selected_row_prefix_equivalence_certificate",
+            "merge_batch_invariance_certificate",
+        })
         self.assertEqual(len(ledger["nonproduction"]), 0)
         self.assertEqual(set(self.imports), {"attention", "kv_store"} | set(RECTANGULAR_KERNEL_INTERFACES.values()))
         self.assertTrue(all(r["consumers"] for r in ledger["imports"].values()))
 
-
-
-
+    def test_shared_attention_boundary_requires_each_owner(self) -> None:
+        audit = claim_ledger_module
+        scope = audit.runtime_attestation_scope(read_json(audit.RUNTIME_BRIDGE_SCOPE_PATH))
+        surface = deepcopy(self.surface)
+        boundary = next(row for row in surface["trusted_runtime_boundaries"]
+                        if row["item"] == "boundary::tensor_runtime::paged_attention_raw")
+        owners = boundary["attestation"]
+        for invalid, error in (
+            ([], "invalid attestation list"),
+            (owners + [owners[0]], "invalid attestation list"),
+            (owners + [{}], "invalid attestation list"),
+            (owners[:-1], "not every engine kernel contract"),
+            (owners[:-1] + ["engine_kernel_contract:store_kv_cache"], "attestation span"),
+        ):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, error):
+                boundary["attestation"] = invalid
+                audit.validate_runtime_inventory(surface, scope)
 
     def test_claim_ledger_rejects_wrong_checked_consumer(self) -> None:
         surface = deepcopy(self.surface)

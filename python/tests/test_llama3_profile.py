@@ -90,20 +90,29 @@ class Llama3ProfileTests(unittest.TestCase):
             contract["wrapper"] for contract in scope()["kernel_contracts"]
         ]
         self.assertNotIn("qk_norm", contract_wrappers)
+        used = set()
         for profile in model_profiles():
             with self.subTest(profile=profile["model"]["name"]):
                 launch_wrappers = [
                     launch["wrapper"] for launch in profile["launches"]
                 ]
                 self.assertNotIn("qk_norm", launch_wrappers)
-                self.assertEqual(len(profile["launches"]), 12)
-                self.assertEqual(set(launch_wrappers), set(contract_wrappers))
+                used.update(launch_wrappers)
+                attention = ["gqa_split", "gqa_merge"]
+                model = profile["model"]
+                ratio = model["num_attention_heads"] // model["num_key_value_heads"]
+                self.assertEqual(profile["launches"][-2]["config"]["PACK"], ratio)
+                self.assertEqual(launch_wrappers[11:], attention)
+                self.assertEqual(set(launch_wrappers[:11]),
+                                 set(contract_wrappers) - {"gqa_split", "gqa_merge"})
                 self.assertTrue(
                     all(
                         "batch" not in launch["key"]
                         for launch in profile["launches"]
                     )
                 )
+
+        self.assertEqual(used, set(contract_wrappers))
 
     def test_explicit_test_runtimes_are_isolated_and_immutable(self) -> None:
         left = llama3_runtime.runtime_for_tests(

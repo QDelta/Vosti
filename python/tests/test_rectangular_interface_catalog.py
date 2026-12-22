@@ -11,10 +11,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from spec_test_support import page_constants_source
+from spec_test_support import page_constants_source, rectangular_cases_by_kernel
 
 from ir.relational_verifier import verify_annotations
-from scripts.verification.kernel_qualification_inventory import selected_kernel_cases
 from scripts.verification.rectangular_interface_catalog import render_rectangular_catalog
 from scripts.verification.verify_rectangular_interfaces import OPERATORS, render_qualified_cases
 from scripts.audit.kernel_interface_audit import canonical_digest, validate_rectangular_interface
@@ -22,20 +21,18 @@ from vosti_kernels.kernel_interfaces import validate_rectangular_interface_case
 
 ROOT = Path(__file__).resolve().parents[2]
 VERUS = os.environ.get("VERUS") or shutil.which("verus")
-KERNELS = tuple(sorted({contract["kernel"] for contract, _, _ in selected_kernel_cases()
-                       if contract["evidence"] not in {
-                           "conditional_relational_certificate", "exact_effect_certificate"}}))
+CASES = rectangular_cases_by_kernel()
+KERNELS = sorted(CASES)
 
 
 @cache
 def contracts(kernel):
     result = []
-    for contract, constants, _ in selected_kernel_cases():
-        if contract["kernel"] == kernel:
-            source = (ROOT / "kernels/triton_kernels" / contract["source"]).read_text()
-            report = verify_annotations(source, kernel, constants, goal_name="batch_invariance")
-            assert report.proved and report.verified_contract is not None
-            result.append((report.verified_contract,))
+    for contract, constants, _ in CASES[kernel]:
+        source = (ROOT / "kernels/triton_kernels" / contract["source"]).read_text()
+        report = verify_annotations(source, kernel, constants, goal_name="batch_invariance")
+        assert report.proved and report.verified_contract is not None
+        result.append((report.verified_contract,))
     assert result
     return tuple(result)
 
@@ -185,7 +182,7 @@ proof fn unsupported(ids: IntTensor1D, weight: Tensor2D, D: nat, V: nat)
 
 @cache
 def export(kernel):
-    selected = [case for case in selected_kernel_cases() if case[0]["kernel"] == kernel]
+    selected = CASES[kernel]
     return render_qualified_cases(tuple((*case, SimpleNamespace(contracts=raw))
                                         for case, raw in zip(selected, contracts(kernel))))
 
@@ -194,7 +191,7 @@ def audit_export(tmp_path, kernel, body, manifest):
     path = tmp_path / "src/boundary/backend_certificates/example.rs"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(body)
-    cases = [case for case in selected_kernel_cases() if case[0]["kernel"] == kernel]
+    cases = CASES[kernel]
     source = cases[0][0]["source"]
     directory = tmp_path / "kernels/triton_kernels"
     directory.mkdir(parents=True, exist_ok=True)
@@ -207,10 +204,9 @@ def audit_export(tmp_path, kernel, body, manifest):
 def test_shared_producer_auditor_and_admission_support_both_catalog_shapes(tmp_path, kernel):
     body, serialized = export(kernel)
     manifest = json.loads(serialized)
-    installed = next((name for name, (_, entrypoint) in OPERATORS.items() if entrypoint == kernel), None)
-    if installed is not None:
-        assert body == (ROOT / f"src/boundary/backend_certificates/{installed}.rs").read_text()
-        assert serialized == (ROOT / f"audit/{installed}_kernel_interface.json").read_text()
+    installed = next(name for name, (_, entrypoint) in OPERATORS.items() if entrypoint == kernel)
+    assert body == (ROOT / f"src/boundary/backend_certificates/{installed}.rs").read_text()
+    assert serialized == (ROOT / f"audit/{installed}_kernel_interface.json").read_text()
     records = audit_export(tmp_path, kernel, body, manifest)
     assert records and all(record["consumers"] for record in records.values())
     by_execution = {i["execution_identity"]: i for entry in (

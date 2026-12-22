@@ -351,6 +351,10 @@ class KernelContractTests(unittest.TestCase):
                 "positive int32",
             ),
             (
+                {"max_k": 2.5},
+                "positive int32",
+            ),
+            (
                 {
                     "cu_k": torch.tensor([0, 65, 130], dtype=torch.int32),
                     "max_k": 65,
@@ -380,12 +384,16 @@ class KernelContractTests(unittest.TestCase):
         def launch(*args, **kwargs):
             observed["args"] = args
             observed["kwargs"] = kwargs
+            return "partials", "logs"
+
+        def merge(partials, logs, *, launch_config):
+            self.assertEqual((partials, logs), ("partials", "logs"))
+            self.assertEqual(launch_config, {"sealed": 1})
             return torch.empty_like(q)
 
         vk = types.SimpleNamespace(
-            fattn_paged=types.SimpleNamespace(
-                fattn_varlen_paged_fwd_block_ptr=launch
-            )
+            gqa_split=types.SimpleNamespace(launch=launch),
+            gqa_merge=types.SimpleNamespace(launch=merge),
         )
         with (
             mock.patch.object(primitive_runtime, "verified_for", return_value=vk),
@@ -412,8 +420,10 @@ class KernelContractTests(unittest.TestCase):
         self.assertIs(observed["args"][2], v_cache)
         self.assertTrue(torch.equal(observed["args"][3], cu_q))
         self.assertTrue(torch.equal(observed["args"][4], cu_k))
-        self.assertEqual(observed["args"][5:7], (1, 2))
-        self.assertTrue(torch.equal(observed["kwargs"]["block_table"], block_table))
+        self.assertEqual(observed["args"][5], 1)
+        self.assertEqual(observed["args"][6], 2)
+        self.assertTrue(torch.equal(observed["args"][7], block_table))
+        self.assertIs(observed["kwargs"]["value_checks"], True)
         self.assertEqual(observed["kwargs"]["launch_config"], {"sealed": 1})
         self.assertNotIn("causal", observed["kwargs"])
         self.assertEqual(observed["kwargs"]["softmax_scale"], 128**-0.5)
@@ -433,12 +443,16 @@ class KernelContractTests(unittest.TestCase):
         def launch(*args, **kwargs):
             observed["args"] = args
             observed["kwargs"] = kwargs
+            return "partials", "logs"
+
+        def merge(partials, logs, *, launch_config):
+            self.assertEqual((partials, logs), ("partials", "logs"))
+            self.assertEqual(launch_config, {"sealed": 1})
             return torch.empty_like(q)
 
         vk = types.SimpleNamespace(
-            fattn_paged=types.SimpleNamespace(
-                fattn_varlen_paged_fwd_block_ptr=launch
-            )
+            gqa_split=types.SimpleNamespace(launch=launch),
+            gqa_merge=types.SimpleNamespace(launch=merge),
         )
         with (
             mock.patch.object(primitive_runtime, "verified_for", return_value=vk),
@@ -473,7 +487,8 @@ class KernelContractTests(unittest.TestCase):
         self.assertIs(observed["args"][2], v_cache)
         self.assertIs(observed["args"][3], cu_q)
         self.assertIs(observed["args"][4], cu_k)
-        self.assertIs(observed["kwargs"]["block_table"], block_table)
+        self.assertEqual(observed["args"][6], 2)
+        self.assertIs(observed["args"][7], block_table)
         self.assertIs(observed["kwargs"]["value_checks"], False)
         self.assertNotIn("causal", observed["kwargs"])
         self.assertEqual(observed["kwargs"]["launch_config"], {"sealed": 1})
@@ -987,6 +1002,21 @@ class KernelContractTests(unittest.TestCase):
             contract["wrapper"]
             for contract in qwen3_runtime.ENGINE_KERNEL_CONTRACTS
         }
+        # The Rust primitive owns the attention call. Its sealed Python
+        # implementation launches a split and a merge for the same call.
+        from vosti_kernels.dense_launch_plan import attention_stages
+        from vosti_kernels.model_families.qwen3.profile import model_profiles, model_shape
+
+        self.assertIn("paged_attention", runtime_calls)
+        for profile in model_profiles():
+            shape = model_shape(profile)
+            stages = [s["wrapper"] for s in attention_stages(
+                shape["num_heads"], shape["num_kv_heads"], shape["head_dim"],
+            )]
+            self.assertEqual(stages, ["gqa_split", "gqa_merge"])
+            self.assertEqual([launch["wrapper"] for launch in profile["launches"]
+                              if launch["wrapper"] in stages], list(stages))
+            runtime_calls.update(stages)
         self.assertLessEqual(catalog, runtime_calls)
         self.assertIn("select_last_hidden_rows", runtime_calls)
         self.assertIn("sample_tokens_rows", runtime_calls)

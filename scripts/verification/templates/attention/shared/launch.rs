@@ -58,7 +58,7 @@ pub proof fn checked_launch_row_equivalence(
         TS::tensor3d_shape(v, k.len(), 64, hkv * __D__),
         common::blocks_needed_for(max_k) <= u64::MAX,
         h > 0, hkv > 0, hkv <= h, h % hkv == 0,
-        __WINDOW_REQUIREMENT__
+        __BINDING_REQUIREMENT__
         launch_runtime_assumptions(q, k, v, table, cu_q, cu_k, h, hkv, scale, window, fill),
         0 <= token < q.len(),
     ensures
@@ -129,7 +129,7 @@ pub proof fn checked_launch_equivalence(
         TS::tensor3d_shape(v, k.len(), 64, hkv * __D__),
         common::blocks_needed_for(max_k) <= u64::MAX,
         h > 0, hkv > 0, hkv <= h, h % hkv == 0,
-        __WINDOW_REQUIREMENT__
+        __BINDING_REQUIREMENT__
         launch_runtime_assumptions(q, k, v, table, cu_q, cu_k, h, hkv, scale, window, fill),
     ensures
         adapter_output(q, k, v, table, cu_q, cu_k, max_q,

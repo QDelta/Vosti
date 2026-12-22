@@ -14,20 +14,7 @@ pub open spec fn adapter_side(
     table: Seq<Seq<BlockId>>, cu_q: Seq<int>, cu_k: Seq<int>, max_q: nat,
     h: nat, hkv: nat, scale: Scalar, window: nat, fill: Scalar,
 ) -> __SIDE__ {
-    __SIDE__ {
-        __PORT_QUERY__: TL::split_last_axis(q, h, __D__),
-        __PORT_KEYS__: TL::split_last_axis_3d(k, hkv, __D__),
-        __PORT_VALUES__: TL::split_last_axis_3d(v, hkv, __D__),
-        __PORT_PAGE_TABLE__: PL::rectangular_page_table(table, PL::page_table_width(table)),
-        __PORT_QUERY_OFFSETS__: cu_q, __PORT_KEY_OFFSETS__: cu_k,
-        __PORT_OUTPUT__: TL::tensor3d_allocation(q.len(), h, __D__, fill),
-        __PORT_LOGSUMEXP__: TL::tensor2d_allocation(h, q.len(), fill),
-        __PORT_SCALE__: scale, __PORT_MAX_QUERY__: max_q as int,
-        __EXTENT_BATCH__: table.len() as int, __EXTENT_QUERY_HEADS__: h as int, __EXTENT_KV_HEADS__: hkv as int,
-        __EXTENT_TABLE_WIDTH__: PL::page_table_width(table) as int,
-        __EXTENT_PAGES__: k.len() as int, __PORT_TOTAL_KEYS__: cu_k[table.len() as int], __EXTENT_QUERY_TOKENS__: q.len() as int,
-        __WINDOW_FIELD__
-    }
+__SIDE_INIT__
 }
 
 #[verifier::opaque]
@@ -45,6 +32,7 @@ pub proof fn lemma_adapter_output_shape(
     table: Seq<Seq<BlockId>>, cu_q: Seq<int>, cu_k: Seq<int>, max_q: nat,
     h: nat, hkv: nat, scale: Scalar, window: nat, fill: Scalar,
 )
+    requires h > 0, hkv > 0, __BINDING_REQUIREMENT__
     ensures TS::tensor2d_shape(adapter_output(q, k, v, table, cu_q, cu_k, max_q,
         h, hkv, scale, window, fill), q.len(), h * __D__),
 {
@@ -69,7 +57,7 @@ pub proof fn checked_batch_projection(
         TS::tensor3d_shape(k, k.len(), 64, hkv * __D__),
         TS::tensor3d_shape(v, k.len(), 64, hkv * __D__),
         h > 0, hkv > 0, hkv <= h, h % hkv == 0,
-        __WINDOW_REQUIREMENT__
+        __BINDING_REQUIREMENT__
         0 <= i < table.len(),
         selected_k.len() > 0,
         TS::tensor3d_shape(selected_k, selected_k.len(), 64, hkv * __D__),
@@ -132,21 +120,6 @@ pub proof fn checked_batch_projection(
         PL::lemma_rectangular_cache_page_equality(v, table[i], PL::page_table_width(table),
             selected_v, selected_row, PL::page_table_width(singleton), pages, page as nat);
     }
-    let free = __FREE__ { __PORT_BATCH_SELECTOR__: i };
-    assert(__PRE__(left, right, free));
-    __CERT__(left, right, free);
-    let a = __EXEC__(left);
-    let b = __EXEC__(right);
-    assert(__POST__(a, b, free));
-    assert(TS::tensor3d_shape(a.__PORT_OUTPUT__, q.len(), h, __D__));
-    assert(TS::tensor3d_shape(b.__PORT_OUTPUT__, qlen, h, __D__));
-    assert forall|r: int, g: int, c: int|
-        0 <= r < qlen && 0 <= g < h && 0 <= c < __D__ implies
-            (#[trigger] a.__PORT_OUTPUT__[start + r][g][c]) == b.__PORT_OUTPUT__[r][g][c] by {
-        assert(a.__PORT_OUTPUT__[a.__PORT_QUERY_OFFSETS__[i] + r][0 + g][0 + c]
-            == b.__PORT_OUTPUT__[b.__PORT_QUERY_OFFSETS__[0] + r][0 + g][0 + c]);
-    }
-    TL::lemma_merge_last_axis_region_equality(a.__PORT_OUTPUT__, b.__PORT_OUTPUT__, start, 0, qlen, h, __D__);
-    assert(TL::merge_last_axis(b.__PORT_OUTPUT__).subrange(0, qlen as int) =~= TL::merge_last_axis(b.__PORT_OUTPUT__));
+__BATCH_PROJECTION__
 }
 }

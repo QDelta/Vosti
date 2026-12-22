@@ -84,12 +84,84 @@ Verus checks the adapters' bodies. Generating a file does not verify it.
 A new representation may need a new adapter even if the annotation language
 already expresses its contract. Unknown layouts are rejected.
 
-Attention batch projection requires equality of complete referenced pages;
-selected-row projection requires equality only through the causal endpoint,
-including a clipped final page. Both use the same raw execution. Canonical
-row packing and whole-launch-to-row mapping are checked under the exact layout
-and numerical premises. SWA still conservatively depends on the whole causal
-prefix; window-only KV eviction is not proved.
+### Attention
+
+Batch projection requires equality of complete referenced pages. Selected-row
+projection requires equality through the causal endpoint, including a clipped
+final page. Both projections refer to the same execution of the attention
+kernel. Sliding-window attention conservatively depends on the whole causal
+prefix, so these proofs do not justify window-only KV eviction.
+
+Every supported model uses two launches for full attention. The model profile
+fixes the head dimension and the group size `G = query_heads / kv_heads`.
+The split kernel is specialized by both values. All groups of the same head
+dimension share one merge kernel. Gemma's sliding-window layers use a separate
+single launch. Request lengths, batch size and scheduling decisions cannot
+change the reduction order.
+
+| Head dimension | G | Full-attention profiles |
+| --- | --- | --- |
+| 128 | 2 | Qwen 3 0.6B, Gemma 3 27B |
+| 128 | 3 | Llama 3.2 3B |
+| 128 | 4 | Llama 3.1 8B, Qwen 3 8B |
+| 128 | 8 | Llama 3.3 70B |
+| 256 | 2 | Gemma 3 4B and 12B |
+| 512 | 8 | Gemma 4 31B |
+| 512 | 16 | Gemma 4 12B |
+
+| Where to look | Responsibility |
+| --- | --- |
+| `python/vosti_kernels/dense_launch_plan.py` | Derive the two full-attention stage keys from the head geometry |
+| `python/vosti_kernels/kernels.py` | Resolve every stage of the sealed plan, then call the physical adapters |
+| `kernels/triton_kernels/attention_inputs.py` | Check shared query, cache, cumulative length and page-table representations before packing |
+| `kernels/triton_kernels/gqa_split.py` | Pack the queries, assign logical pages to four partitions and produce FP32 partial outputs and log-normalizers |
+| `kernels/triton_kernels/gqa_merge.py` | Merge the four partitions in a fixed order and restore BF16 query-head order |
+| `scripts/verification/split_gqa_adapter.py` | Bind the split and merge contracts to the checked layout |
+| `scripts/verification/templates/attention/` | Share the batch, prefix, canonical-row and model proofs in `shared/`. Keep layout-specific proofs in `single/` and `split_gqa/` |
+| `scripts/verification/attention_interface_catalog.py` | Generate a common dispatch for the model operation, raw output, premises and launch proof |
+
+For token `t` and query head `h`, the packed row is `G*t + h%G` and the KV
+head is `h//G`. A row's causal position follows from its index divided by
+`G`, including when a group spans two query tiles. Independently of `G`,
+the split kernel assigns logical page `p` to partition `p%4`.
+Both its batch and prefix contracts cover **both** scratch tensors. The
+composition proof uses the merge kernel's batch contract twice, comparing
+each launch to the same one-row invocation. It also checks the head mapping
+independently, since a consistent permutation could preserve row equality.
+The numeric premise on masked values still applies to every packed row.
+
+Direct calls validate the original integer offsets and page indices before
+converting them to int32. Each actual sequence must fit the declared maxima
+and its KV length must fit its page-table row. The maxima can include padding.
+Every physical page index must be valid, including padding slots.
+
+The Engine establishes those value constraints through
+`paged_attention_launch_ready` and the int32 materializers. It supplies
+contiguous int32 metadata on the query device and sets `value_checks=False`
+so the adapter can run during CUDA graph capture without reading GPU values
+back to the host. The shape and representation checks still run.
+
+Each stage has a separate source digest, proof case and backend probe context.
+Regenerate the catalog through the [project gates](setup.md) and prepare a new
+deployment bundle after a change.
+
+Focused tests cover different parts of the integration.
+
+* `python/tests/test_split_gqa_adapter.py` checks the composition in Verus,
+  tests invalid proof variants and exercises the physical layout on CPU.
+* `python/tests/test_kernel_interface_admission.py` rejects mismatched proof
+  receipts, including missing stages and swapped roles.
+* `kernels/tests/runtime/test_fattn_paged_adapter.py` checks invalid offsets,
+  page indices, narrowing and the materialized metadata requirements.
+* `kernels/tests/runtime/test_split_gqa.py` runs all nine distinct full-attention
+  head layouts on CUDA.
+  It compares against PyTorch math SDPA with a numerical tolerance and requires
+  bitwise equality across batch and prefix replays of the same implementation.
+* `kernels/tests/runtime/test_attention_graph.py` changes query lengths,
+  KV lengths, page indices and queries separately between graph replays
+  for both split and sliding-window attention.
+
+### Static alternatives
 
 Static alternatives are separately qualified. The interface assembler checks
 that their complete logical theories and adapters agree, while retaining
@@ -121,12 +193,11 @@ machine-checked soundness proof of the analyzer.
 
 ## Validation
 
-For a bridge change, run focused producer/exporter/adapter regressions, then
-`make verify-kernels` for deployed cases and generated freshness, `make verify-engine`
-for whole-crate Verus and compiler/source trust agreement, and the independent
-`uv run --locked python scripts/project.py architecture`, `python3 scripts/audit/claim_ledger.py`, `python3 scripts/audit/tcb.py --check`, and
-`python3 scripts/effort/account.py --check` gates. Regenerate interfaces with
-`make generate`; regenerate TCB accounting with `python3 scripts/audit/tcb.py`.
-Effort-accounting procedures are documented with their scripts. CPU Python
-tests need loopback socket access for the local HTTP fixture; a denied socket
-is an environment failure, not kernel-proof evidence. CUDA tests are separate.
+For a bridge change, first run focused producer, exporter and adapter
+regressions. If generated artifacts change, run `make generate`, regenerate
+the TCB inventory with `python3 scripts/audit/tcb.py` and review the diff.
+Run [`make check`](setup.md#cpu-side-checks) for the full CPU gate. It includes
+whole-crate Verus, compiler/source trust agreement, deployed kernel cases,
+generated freshness, architecture and claim checks, diagnostics and tests.
+The HTTP fixture needs loopback socket access. CUDA tests and optional
+[source-effort accounting](../scripts/effort/README.md) run separately.

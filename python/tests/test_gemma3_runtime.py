@@ -108,7 +108,7 @@ class Gemma3RuntimeScopeTests(unittest.TestCase):
         self.assertFalse(report["engine_reachable"])
         self.assertFalse(report["backend_qualified"])
         self.assertIsNone(report["deployment_sha256"])
-        self.assertEqual(len(report["launches"]), 15)
+        self.assertEqual(len(report["launches"]), 16)
         self.assertIn(
             "memory_efficient_sliding_window_kv_eviction_and_its_window_only_dependency_proof",
             report["deferred_obligations"],
@@ -118,7 +118,7 @@ class Gemma3RuntimeScopeTests(unittest.TestCase):
 
         medium_report = load_runtime(medium).report()
         self.assertEqual(medium_report["model_profile"], GEMMA3_12B_PROFILE)
-        self.assertEqual(len(medium_report["launches"]), 15)
+        self.assertEqual(len(medium_report["launches"]), 16)
         medium_by_wrapper = {
             launch["wrapper"]: launch
             for launch in medium_report["launches"]
@@ -131,12 +131,12 @@ class Gemma3RuntimeScopeTests(unittest.TestCase):
             medium_by_wrapper["gemma3_rms_norm"]["config"]["BLOCK_N"], 4096
         )
         self.assertEqual(
-            medium_by_wrapper["paged_attention"]["config"]["D_HEAD"], 256
+            medium_by_wrapper["gqa_split"]["config"]["D_HEAD"], 256
         )
 
         wide_report = load_runtime(wide).report()
         self.assertEqual(wide_report["model_profile"], GEMMA3_27B_PROFILE)
-        self.assertEqual(len(wide_report["launches"]), 15)
+        self.assertEqual(len(wide_report["launches"]), 16)
         by_wrapper = {
             launch["wrapper"]: launch
             for launch in wide_report["launches"]
@@ -149,7 +149,7 @@ class Gemma3RuntimeScopeTests(unittest.TestCase):
             by_wrapper["gemma3_rms_norm"]["config"]["BLOCK_N"], 8192
         )
         self.assertEqual(
-            by_wrapper["paged_attention"]["config"]["D_HEAD"], 128
+            by_wrapper["gqa_split"]["config"]["D_HEAD"], 128
         )
 
     def test_qualified_capability_rejects_unsealed_staged_runtime(self) -> None:
@@ -327,6 +327,15 @@ class Gemma3RuntimeScopeTests(unittest.TestCase):
                 gemma3_scope.model_profile_for_config(selected)["model"]["name"],
                 "synthetic-gemma3-profile",
             )
+
+    def test_sliding_attention_config_must_match_its_local_head_dimension(self) -> None:
+        scope = gemma3_scope.scope()
+        launches = scope["model_profiles"][0]["launches"]
+        sliding = next(x for x in launches if x["wrapper"] == "paged_attention_swa")
+        sliding["config"]["D_HEAD"] //= 2
+        with mock.patch.object(gemma3_scope, "_SCOPE", scope):
+            with self.assertRaisesRegex(RuntimeError, "key and config disagree"):
+                gemma3_scope._validate_scope()
 
     def test_profile_registry_schema_drift_fails_closed(self) -> None:
         original = gemma3_scope.scope()

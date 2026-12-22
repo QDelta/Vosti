@@ -37,10 +37,10 @@ def test_current_raw_interface_and_claim_ledger_are_closed(inputs):
     records = check(inputs)
     ledger = validate_all()
     assert records == {k: v for k, v in ledger["imports"].items() if v["interface"] == "attention"}
-    assert len(records) == 10
-    assert sum(len(r["implementations"]) for r in records.values()) == 14
+    assert len(records) == 21
+    assert sum(len(r["implementations"]) for r in records.values()) == 21
     assert all(len(r["consumers"]) == 1 for r in records.values())
-    assert len({r["module"] for r in records.values()}) == 5
+    assert len({r["module"] for r in records.values()}) == 12
     assert all(p["scope"] == "claim_reachable" for p in ledger["proofs"] if p["class"] == "kernel_certificate")
 
 
@@ -51,11 +51,42 @@ def test_independent_inventory_matches_actual_producer(inputs):
     assert identity(inputs[2]) == identity(selected_cases())
 
 
+@pytest.mark.parametrize("mutation", ["window", "global_dim", "local_groups", "tile", "missing", "proof_role"])
+def test_independent_inventory_checks_sliding_layers(monkeypatch, mutation):
+    from scripts.audit import kernel_interface_audit as audit
+
+    entry = load_registry()[0]["gemma4"]
+    scope = audit.load_scope(ROOT / entry["scope"])
+    profile = scope["model_profiles"][0]
+    sliding = next(x for x in profile["launches"] if x["wrapper"] == "paged_attention_swa")
+    if mutation == "window":
+        sliding["key"]["window_size"] *= 2
+    elif mutation == "global_dim":
+        sliding["config"]["D_HEAD"] = profile["model"]["global_head_dim"]
+    elif mutation == "local_groups":
+        # Neither 32 nor 16 queries divide into three local groups. The
+        # global KV group count still matches the split kernel.
+        profile["model"]["num_key_value_heads"] = 3
+    elif mutation == "tile":
+        sliding["config"]["BLOCK_N"] = 128
+    elif mutation == "missing":
+        profile["launches"].remove(sliding)
+    else:
+        contract = next(c for c in scope["kernel_contracts"] if c["wrapper"] == "paged_attention_swa")
+        contract["evidence"] = "regional_certificate"
+    monkeypatch.setattr(audit, "load_scope", lambda _: scope)
+    with pytest.raises(ValueError, match="sliding|proof role"):
+        attention_inventory_from_source({"gemma4": entry}, ROOT)
+
+
 @pytest.mark.parametrize("mutation", ["wrong_import", "redefinition", "nonliteral", "duplicate"])
-def test_attention_inventory_rejects_broken_constant_link(tmp_path, mutation):
+@pytest.mark.parametrize("reader", ["fattn_paged_swa.py", "gqa_split.py", "attention_inputs.py"])
+def test_attention_inventory_rejects_broken_constant_link(tmp_path, mutation, reader):
     directory = tmp_path / "kernels/triton_kernels"
     directory.mkdir(parents=True)
-    source = (ROOT / "kernels/triton_kernels/fattn_paged.py").read_text()
+    for name in ("fattn_paged_swa.py", "gqa_split.py", "attention_inputs.py"):
+        (directory / name).write_text((ROOT / "kernels/triton_kernels" / name).read_text())
+    source = (directory / reader).read_text()
     constants = (ROOT / "kernels/triton_kernels/constants.py").read_text()
     if mutation == "wrong_import":
         source = source.replace("from triton_kernels.constants import PAGE_SIZE",
@@ -66,7 +97,7 @@ def test_attention_inventory_rejects_broken_constant_link(tmp_path, mutation):
         constants = constants.replace("PAGE_SIZE = 64", "PAGE_SIZE = int('64')")
     else:
         constants += "\nPAGE_SIZE = 32\n"
-    (directory / "fattn_paged.py").write_text(source)
+    (directory / reader).write_text(source)
     (directory / "constants.py").write_text(constants)
     with pytest.raises(ValueError):
         attention_inventory_from_source({}, tmp_path)
@@ -92,11 +123,17 @@ def test_unreviewed_receipt_mutation_is_rejected(inputs):
 
 @pytest.mark.parametrize("mutation", ["missing_contribution", "duplicate_execution", "missing_implementation",
     "duplicate_implementation", "missing_goal", "cross_configuration_meaning", "wrong_geometry",
-    "raw_body", "logical_body", "adapter_body", "condition_drift"])
+    "raw_body", "logical_body", "adapter_body", "condition_drift", "pack", "unpaired", "duplicate_stage"])
 def test_structural_mutations_fail_even_if_a_new_receipt_pin_is_supplied(inputs, mutation):
     manifest = deepcopy(inputs[1])
     raw = manifest["interfaces"][0]["raw"]
-    if mutation == "missing_contribution":
+    if mutation == "pack":
+        next(x for x in manifest["split_gqa"] if x["stage"] == "split")["pack"] = 3
+    elif mutation == "unpaired":
+        manifest["split_gqa"].remove(next(x for x in manifest["split_gqa"] if x["stage"] == "merge"))
+    elif mutation == "duplicate_stage":
+        manifest["split_gqa"].append(deepcopy(manifest["split_gqa"][0]))
+    elif mutation == "missing_contribution":
         manifest["inventory_contributions"].pop()
     elif mutation == "duplicate_execution":
         manifest["inventory_contributions"][1]["execution_identity"] = manifest["inventory_contributions"][0]["execution_identity"]

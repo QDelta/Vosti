@@ -14,6 +14,7 @@ import torch
 
 from . import primitive_runtime as PRIMITIVE_RUNTIME
 from . import physical as PHYSICAL
+from .dense_launch_plan import attention_stage_keys
 from . import rotary as ROTARY
 
 # All currently admitted paged-cache backends use 64-token pages. This shared
@@ -898,9 +899,8 @@ def _validate_paged_attention_runtime_contract(
     if any(q_len > k_len for q_len, k_len in zip(q_lens, k_lens)):
         raise RuntimeError("verified causal paged_attention requires q_len <= k_len")
 
-    max_q = int(max_seqlen_q)
-    max_k = int(max_seqlen_k)
-    if not (0 < max_q <= _INT32_MAX and 0 < max_k <= _INT32_MAX):
+    max_q, max_k = max_seqlen_q, max_seqlen_k
+    if not all(type(x) is int and 0 < x <= _INT32_MAX for x in (max_q, max_k)):
         raise RuntimeError("verified paged_attention maxima must be positive int32 values")
     if max(q_lens) > max_q or max(k_lens) > max_k:
         raise RuntimeError("verified paged_attention maxima do not cover cumulative lengths")
@@ -947,23 +947,15 @@ def paged_attention(
     _require_nonnegative_int32_tensor(block_table, "block_table")
     if vk is None:
         raise RuntimeError("paged_attention requires a verified kernel binding")
-    launch_config = PRIMITIVE_RUNTIME.static_launch_config(
-        runtime, "paged_attention", {"head_dim": int(q.shape[-1])},
-    )
     _validate_paged_attention_runtime_contract(
         q, k_cache, v_cache, cu_seqlens_q, cu_seqlens_k,
         max_seqlen_q, max_seqlen_k, block_table, runtime,
     )
-    out = PRIMITIVE_RUNTIME.kernel_entrypoint(runtime, vk, "paged_attention")(
-        q, k_cache, v_cache,
-        cu_seqlens_q.to(dtype=torch.int32),
-        cu_seqlens_k.to(dtype=torch.int32),
-        int(max_seqlen_q), int(max_seqlen_k),
-        softmax_scale=cfg["head_dim"] ** -0.5,
-        block_table=block_table.to(dtype=torch.int32),
-        launch_config=launch_config,
+    return _launch_bound_attention(
+        runtime, vk, cfg, q, k_cache, v_cache, cu_seqlens_q.to(dtype=torch.int32),
+        cu_seqlens_k.to(dtype=torch.int32), max_seqlen_q, max_seqlen_k,
+        block_table.to(dtype=torch.int32), value_checks=True,
     )
-    return out.reshape(out.shape[0], -1).contiguous()
 # @kernel-bridge-end vosti_kernels::paged_attention
 
 
@@ -989,31 +981,45 @@ def paged_attention_from_verified_caller(
     """
     cfg = PRIMITIVE_RUNTIME.runtime_config(runtime)
     vk = PRIMITIVE_RUNTIME.verified_for(runtime, q)
-    if vk is not None:
-        if k_cache.dim() != 4:
-            raise RuntimeError("configured paged_attention requires rank-4 caches")
-        launch_config = PRIMITIVE_RUNTIME.static_launch_config(
-            runtime, "paged_attention",
-            {"head_dim": int(q.shape[-1])},
-        )
-        out = PRIMITIVE_RUNTIME.kernel_entrypoint(
-            runtime, vk, "paged_attention"
-        )(
-            q,
-            k_cache,
-            v_cache,
-            cu_seqlens_q,
-            cu_seqlens_k,
-            int(max_seqlen_q),
-            int(max_seqlen_k),
-            softmax_scale=cfg["head_dim"] ** -0.5,
-            block_table=block_table,
-            value_checks=False,
-            launch_config=launch_config,
-        )
-        return out.reshape(out.shape[0], -1).contiguous()
+    if vk is None:
+        raise RuntimeError("paged_attention requires a verified kernel binding")
+    if k_cache.dim() != 4:
+        raise RuntimeError("configured paged_attention requires rank-4 caches")
+    return _launch_bound_attention(
+        runtime, vk, cfg, q, k_cache, v_cache, cu_seqlens_q, cu_seqlens_k,
+        max_seqlen_q, max_seqlen_k, block_table, value_checks=False,
+    )
 
-    raise RuntimeError("paged_attention requires a verified kernel binding")
+
+def _launch_bound_attention(runtime, vk, cfg, q, k, v, cu_q, cu_k, max_q, max_k, table, *, value_checks):
+    out = launch_full_attention(
+        runtime, vk, q, k, v, cu_q, cu_k, max_q, max_k, table,
+        heads=cfg["num_heads"], kv_heads=cfg["num_kv_heads"], head_dim=cfg["head_dim"],
+        softmax_scale=cfg["head_dim"] ** -0.5, value_checks=value_checks,
+    )
+    return out.reshape(out.shape[0], -1).contiguous()
+
+
+def launch_full_attention(
+    runtime, vk, q, k, v, cu_q, cu_k, max_q, max_k, block_table, *,
+    heads, kv_heads, head_dim, softmax_scale, value_checks,
+):
+    """Resolve both sealed stages before executing any part of full attention."""
+    if q.shape[1:] != (heads, head_dim) or k.shape[2:] != (kv_heads, head_dim):
+        raise ValueError("full attention tensors differ from the bound head geometry")
+
+    def bind(wrapper, key):
+        config = PRIMITIVE_RUNTIME.static_launch_config(runtime, wrapper, key)
+        return PRIMITIVE_RUNTIME.kernel_entrypoint(runtime, vk, wrapper), config
+
+    split_key, merge_key = attention_stage_keys(heads, kv_heads, head_dim)
+    split, split_config = bind(*split_key)
+    merge, merge_config = bind(*merge_key)
+    partials, logs = split(
+        q, k, v, cu_q, cu_k, max_q, max_k, block_table, softmax_scale=softmax_scale,
+        launch_config=split_config, value_checks=value_checks,
+    )
+    return merge(partials, logs, launch_config=merge_config)
 # @kernel-bridge-end vosti_kernels::paged_attention_from_verified_caller
 
 

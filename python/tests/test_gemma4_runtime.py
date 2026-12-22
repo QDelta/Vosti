@@ -22,7 +22,7 @@ class Gemma4RuntimeTests(unittest.TestCase):
         report = value.report()
         self.assertIsInstance(value, StaticPrimitiveRuntime)
         self.assertEqual(report["architecture"], "gemma4_text")
-        self.assertEqual(len(report["launches"]), 23)
+        self.assertEqual(len(report["launches"]), 24)
         self.assertFalse(report["backend_qualified"])
         self.assertFalse(report["engine_reachable"])
         self.assertIsNone(report["deployment_sha256"])
@@ -94,19 +94,36 @@ class Gemma4RuntimeTests(unittest.TestCase):
         self.assertTrue(torch.equal(sin[:, 64:], torch.zeros_like(sin[:, 64:])))
 
     def test_attention_dispatch_preserves_conservative_operator_interface(self):
-        full, sliding = mock.Mock(return_value="full"), mock.Mock(return_value="sliding")
-        value = self.make_runtime({"fattn_paged": SimpleNamespace(fattn_varlen_paged_fwd_block_ptr=full),
-            "fattn_paged_swa": SimpleNamespace(fattn_varlen_paged_swa=sliding)})
+        split = mock.Mock(return_value=("partials", "logs"))
+        merge = mock.Mock(return_value="full")
+        sliding = mock.Mock(return_value="sliding")
+        value = self.make_runtime({
+            "gqa_split": SimpleNamespace(launch=split),
+            "gqa_merge": SimpleNamespace(launch=merge),
+            "fattn_paged_swa": SimpleNamespace(fattn_varlen_paged_swa=sliding),
+        })
         step = SimpleNamespace(cu_seqlens_q="cu_q", cu_seqlens_k="cu_k",
             max_seqlen_q=1, max_seqlen_k=32768, block_table="pages")
-        for kind, expected, fn, width in ((FULL_ATTENTION, "full", full, 512),
-                                        (SLIDING_ATTENTION, "sliding", sliding, 256)):
-            self.assertEqual(value.paged_attention("q", "k", "v", step, attention_kind=kind), expected)
-            self.assertEqual(fn.call_args.args[-1], 32768)
-            self.assertEqual(fn.call_args.kwargs["softmax_scale"], 1.0)
-            self.assertEqual(fn.call_args.kwargs["launch_config"]["D_HEAD"], width)
-            self.assertTrue(fn.call_args.kwargs["value_checks"])
+        q = SimpleNamespace(is_cuda=True, shape=(1, 32, 512))
+        k = SimpleNamespace(shape=(512, 64, 4, 512))
+        self.assertEqual(value.paged_attention(q, k, "v", step, attention_kind=FULL_ATTENTION), "full")
+        self.assertEqual(split.call_args.args, (q, k, "v", "cu_q", "cu_k", 1, 32768, "pages"))
+        self.assertTrue(split.call_args.kwargs["value_checks"])
+        self.assertEqual(split.call_args.kwargs["softmax_scale"], 1.0)
+        self.assertEqual(split.call_args.kwargs["launch_config"]["PACK"], 8)
+        self.assertEqual(split.call_args.kwargs["launch_config"]["D_HEAD"], 512)
+        self.assertEqual(merge.call_args.args, ("partials", "logs"))
+        self.assertEqual(merge.call_args.kwargs["launch_config"]["D_HEAD"], 512)
+        sliding.assert_not_called()
+
+        self.assertEqual(value.paged_attention("q", "k", "v", step, attention_kind=SLIDING_ATTENTION), "sliding")
+        self.assertEqual(sliding.call_args.args[-1], 32768)
+        self.assertEqual(sliding.call_args.kwargs["softmax_scale"], 1.0)
+        self.assertEqual(sliding.call_args.kwargs["launch_config"]["D_HEAD"], 256)
+        self.assertTrue(sliding.call_args.kwargs["value_checks"])
         self.assertEqual(sliding.call_args.kwargs["window_size"], 1024)
+        split.assert_called_once()
+        merge.assert_called_once()
 
     def test_scale_softcap_and_norm_route_to_verified_modules(self):
         scale, softcap, norm = (mock.Mock(return_value="out") for _ in range(3))

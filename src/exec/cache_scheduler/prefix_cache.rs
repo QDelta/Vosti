@@ -270,6 +270,17 @@ impl CacheScheduler {
                 None => { proof { assert(false); } 0 },
             }
         };
+        // A decode tail can extend a private copy of an already indexed
+        // prefix. The matcher follows physical parent IDs, so descendants
+        // of that copy must leave their hash slots free for a reachable chain.
+        let mut indexable = if skip_blocks == 0 {
+            true
+        } else {
+            match self.hash_to_block.get(&ph) {
+                Some(parent) => *parent == block_ids[skip_blocks - 1],
+                None => false,
+            }
+        };
         let mut registered: Vec<u64> = Vec::new();
         let mut k: usize = skip_blocks;
         while (k as u64) < full_blocks
@@ -602,15 +613,15 @@ impl CacheScheduler {
                 assert(cs_valid(self));
             }
             let ghost pre_reg = *self;
-            // Register the hash if this content chain is new — and nonzero
-            // (0 is the reserved "unregistered" stamp; skipping keeps the
-            // registry-hygiene invariant, at worst losing reuse for a
-            // one-in-2^64 content chain).
+            // Keep stamping all pages for provenance. Once an earlier page
+            // loses first-writer priority (or hashes to the reserved zero),
+            // no later page in this physical chain can be matched.
             let absent = match self.hash_to_block.get(&ph) {
                 Some(_) => false,
                 None => true,
             };
-            if ph != 0 && absent {
+            indexable = indexable && ph != 0 && absent;
+            if indexable {
                 self.hash_to_block.insert(ph, bid);
                 proof {
                     assert(self.hash_to_block@ == pre_reg.hash_to_block@.insert(ph, bid));

@@ -12,6 +12,7 @@ import sys
 import pytest
 
 from spec_test_support import page_constants_source
+from vosti_kernels.kernel_interfaces import attention_implementation_records
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "kernels")]
@@ -30,11 +31,14 @@ def test_catalog_covers_current_qualification_inventories():
     assert [{k: v for k, v in item.items() if k != "execution_identity"}
             for item in manifest["inventory_contributions"]] == expected
     assert {item["execution_identity"] for item in manifest["inventory_contributions"]} == {
-        impl["execution_identity"] for interface in manifest["interfaces"]
-        for impl in interface["raw"]["implementations"]}
+        impl["execution_identity"] for impl in attention_implementation_records(manifest)}
     assert {(x["sliding_window"], x["head_dim"]) for x in manifest["interfaces"]} == {
-        (False, 128), (False, 256), (False, 512), (True, 128), (True, 256)}
-    assert sum(len(x["raw"]["implementations"]) for x in manifest["interfaces"]) == len(expected)
+        (True, 128), (True, 256)}
+    assert {(x["head_dim"], x["pack"]) for x in manifest["split_gqa"]} == {
+        (128, 2), (128, 3), (128, 4), (128, 8), (256, 2), (512, 8), (512, 16),
+        (128, None), (256, None), (512, None),
+    }
+    assert len(attention_implementation_records(manifest)) == len(expected)
     dispatch = body.split("// Geometry dispatch is shared across architectures.", 1)[1]
     assert "external_body" not in dispatch and "assume(" not in dispatch
     assert "BLOCK_M" not in dispatch and "BLOCK_N" not in dispatch
@@ -150,6 +154,9 @@ pub proof fn caller(kind: AttentionKind, scale: Scalar, fill: Scalar, window: na
         RAW::row_operation(kind, AttentionGeometryRepr {
             num_attention_heads: 8, num_key_value_heads: 4, head_dim: 64,
         }, scale, window, fill).is_none(),
+        RAW::row_operation(AttentionKind::Full, AttentionGeometryRepr {
+            num_attention_heads: 40, num_key_value_heads: 8, head_dim: 128,
+        }, scale, 0, fill).is_none(),
         RAW::row_operation(AttentionKind::SlidingWindow, AttentionGeometryRepr {
             num_attention_heads: 8, num_key_value_heads: 4, head_dim: 128,
         }, scale, 0, fill).is_none(),

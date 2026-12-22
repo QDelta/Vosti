@@ -16,6 +16,9 @@ from ir.verus_contract import render_verified_kernel_to_verus
 from scripts.verification.kernel_interface_registry import load_registry
 from scripts.verification.kernel_qualification_inventory import selected_kernel_cases
 from scripts.verification.engine_kernel_bindings import attention_binding_for
+from scripts.verification.split_gqa_adapter import render_gqa_stage
+
+ATTENTION_WRAPPERS = {"paged_attention_swa", "gqa_split", "gqa_merge"}
 
 GENERATED = ROOT / "src/boundary/backend_certificates/attention.rs"
 MANIFEST = ROOT / "audit/attention_kernel_interfaces.json"
@@ -24,20 +27,29 @@ MANIFEST = ROOT / "audit/attention_kernel_interfaces.json"
 def selected_cases():
     return [(contract, constants, families)
             for contract, constants, families in selected_kernel_cases()
-            if contract["wrapper"] in {"paged_attention", "paged_attention_swa"}]
+            if contract["wrapper"] in ATTENTION_WRAPPERS]
 
 
 def render_qualified_cases(cases):
     """Compose interfaces from the same artifacts used for deployment receipts."""
     implementations = []
     contributions = []
+    stages = []
     for contract, constants, families, qualified in cases:
-        implementations.append((qualified.contracts, attention_binding_for(contract)))
+        wrapper = contract["wrapper"]
+        if wrapper in {"gqa_split", "gqa_merge"}:
+            stages.append(render_gqa_stage(wrapper, constants, qualified.contracts))
+        elif wrapper == "paged_attention_swa":
+            implementations.append((qualified.contracts, attention_binding_for(contract)))
+        else:
+            raise ValueError(f"unsupported deployed attention wrapper {wrapper!r}")
         execution_identity = render_verified_kernel_to_verus(qualified.contracts, symbol_prefix="raw").execution_identity
         contributions.append(dict(source=contract["source"], kernel=contract["kernel"],
                                   constants=constants, families=sorted(families),
                                   execution_identity=execution_identity))
-    catalog = render_attention_catalog(tuple(implementations))
+    if not stages:
+        raise ValueError("missing split GQA inventory")
+    catalog = render_attention_catalog(tuple(implementations), split_gqa=tuple(stages))
     manifest = json.loads(catalog.manifest())
     manifest["inventory_contributions"] = contributions
     return catalog.body, json.dumps(manifest, sort_keys=True, indent=2) + "\n"

@@ -103,12 +103,14 @@ class KernelModuleTests(unittest.TestCase):
 
     def test_explicit_support_catalog_cannot_drop_initializer_or_change_digest(self):
         for scope in self.scopes:
-            for fault in ("missing_initializer", "missing_contracts", "missing_constants", "digest"):
+            for fault in ("missing_initializer", "missing_contracts", "missing_constants",
+                          "missing_attention_inputs", "digest"):
                 changed = deepcopy(scope)
                 if fault.startswith("missing_"):
                     removed = {"missing_initializer": "__init__.py",
                                "missing_contracts": "runtime_contracts.py",
-                               "missing_constants": "constants.py"}[fault]
+                               "missing_constants": "constants.py",
+                               "missing_attention_inputs": "attention_inputs.py"}[fault]
                     changed["runtime_support_sources"] = [
                         entry for entry in changed["runtime_support_sources"]
                         if entry["source"] != removed

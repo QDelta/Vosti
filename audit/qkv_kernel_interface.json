@@ -8,7 +8,22 @@
         "BLOCK_M": 16,
         "BLOCK_N": 32
       },
-      "execution_identity": "6d477b0bfdecac3efb5006ef67fc32b1f024ed26de069cff85090e14b9f82c6e",
+      "execution_identity": "37d209f6b91342a2cb83c9ec9f0209119300f3da9ffa0c491f6f8b0ae587f9f9",
+      "families": [
+        "gemma4",
+        "llama3",
+        "qwen3"
+      ],
+      "kernel": "qkv_matmul_kernel",
+      "source": "qkv_matmul.py"
+    },
+    {
+      "constants": {
+        "BLOCK_K": 128,
+        "BLOCK_M": 64,
+        "BLOCK_N": 64
+      },
+      "execution_identity": "74687ce4daecce0332bcb55fab1e399b748cb469567d1fbfd1d73753ce853ca1",
       "families": [
         "llama3",
         "qwen3"
@@ -22,7 +37,7 @@
         "BLOCK_M": 16,
         "BLOCK_N": 32
       },
-      "execution_identity": "ecb6f8f1dbe761696fd985afb6220189032d4cd4e9af235a393d6481de6da497",
+      "execution_identity": "772948305436e9b65c4a2bac4036a9a009f082aac981a3ed91d2ed00edb1781c",
       "families": [
         "gemma3"
       ],
@@ -35,12 +50,10 @@
         "BLOCK_M": 32,
         "BLOCK_N": 64
       },
-      "execution_identity": "b16fd2a679c57feb08c1b78eb9f38df2cced5df61175cde88de469e7e7761b24",
+      "execution_identity": "91da514f59396843472ed9707aa1c6d41bbb350fca5c6129f870e804e6673f90",
       "families": [
         "gemma3",
-        "gemma4",
-        "llama3",
-        "qwen3"
+        "gemma4"
       ],
       "kernel": "qkv_matmul_kernel",
       "source": "qkv_matmul.py"
@@ -51,7 +64,7 @@
         "BLOCK_M": 16,
         "BLOCK_N": 64
       },
-      "execution_identity": "65d8f2d63c023d2ec0298b1e83285b9cfdd84c99bb2b0de15fa5c0dd4dea0c8e",
+      "execution_identity": "c4e1a3d1252effa9a0bafc61d7bd500f6af807fa2b2f6757ba0f93b86c18d90d",
       "families": [
         "gemma4"
       ],
@@ -65,8 +78,8 @@
     "implementations": [
       {
         "execute_name": "raw_execute",
-        "execution_identity": "65d8f2d63c023d2ec0298b1e83285b9cfdd84c99bb2b0de15fa5c0dd4dea0c8e",
-        "generated_body_sha256": "32df300b8ebe8c67d55d08f0388dce9c7a5a45df871d938c76c5445b2071f847",
+        "execution_identity": "37d209f6b91342a2cb83c9ec9f0209119300f3da9ffa0c491f6f8b0ae587f9f9",
+        "generated_body_sha256": "28509450dc5ea9e0c21728e9313a09a03b589b658a58b31d33e4583467e7525a",
         "kind": "shared_execution",
         "output_parameters": [
           "oq",
@@ -80,7 +93,7 @@
             "analyzer_conditions": [],
             "certificate_name": "raw_batch_invariance_certificate",
             "execute_name": "raw_execute",
-            "generated_body_sha256": "32df300b8ebe8c67d55d08f0388dce9c7a5a45df871d938c76c5445b2071f847",
+            "generated_body_sha256": "28509450dc5ea9e0c21728e9313a09a03b589b658a58b31d33e4583467e7525a",
             "kernel": "qkv_matmul_kernel",
             "output_functions": [
               "raw_oq_after",
@@ -94,7 +107,7 @@
             ],
             "post_name": "raw_batch_invariance_raw_post",
             "pre_name": "raw_batch_invariance_raw_pre",
-            "raw_contract_digest": "eb24e1a4aeb6a382048f73c92732894b1aea82e99c34f69689708a09757d6f6f",
+            "raw_contract_digest": "9092d2c7ea09708fd3571f06dbde592d3a149e98099c5bd4626b36abd15132b2",
             "schema_version": 3,
             "singleton_name": null,
             "symbol_prefix": "raw_batch_invariance"
@@ -103,8 +116,8 @@
       },
       {
         "execute_name": "raw_execute",
-        "execution_identity": "6d477b0bfdecac3efb5006ef67fc32b1f024ed26de069cff85090e14b9f82c6e",
-        "generated_body_sha256": "dcd1b631c541b018e9ed1fb8a9a10e710c5799d6daf127b8f822f3fdd7b387e3",
+        "execution_identity": "74687ce4daecce0332bcb55fab1e399b748cb469567d1fbfd1d73753ce853ca1",
+        "generated_body_sha256": "2bd039d3cc5e346070deb307caba09aca05f51c5e40e56db2e061ae5ae9f7e59",
         "kind": "shared_execution",
         "output_parameters": [
           "oq",
@@ -118,7 +131,7 @@
             "analyzer_conditions": [],
             "certificate_name": "raw_batch_invariance_certificate",
             "execute_name": "raw_execute",
-            "generated_body_sha256": "dcd1b631c541b018e9ed1fb8a9a10e710c5799d6daf127b8f822f3fdd7b387e3",
+            "generated_body_sha256": "2bd039d3cc5e346070deb307caba09aca05f51c5e40e56db2e061ae5ae9f7e59",
             "kernel": "qkv_matmul_kernel",
             "output_functions": [
               "raw_oq_after",
@@ -132,7 +145,7 @@
             ],
             "post_name": "raw_batch_invariance_raw_post",
             "pre_name": "raw_batch_invariance_raw_pre",
-            "raw_contract_digest": "bc5b9597be264e77554a785643ab122c2e0851ab98997e3aa6bc9c46e43771e2",
+            "raw_contract_digest": "de446b0f8d0b1e722a185d3d128fd43a19f56e6042298e3a7e63f50a5f4ed6c6",
             "schema_version": 3,
             "singleton_name": null,
             "symbol_prefix": "raw_batch_invariance"
@@ -141,8 +154,8 @@
       },
       {
         "execute_name": "raw_execute",
-        "execution_identity": "b16fd2a679c57feb08c1b78eb9f38df2cced5df61175cde88de469e7e7761b24",
-        "generated_body_sha256": "c9a8b0f9ed52a7d091502d1e15a5e1631812688255428966afa25904e33dd029",
+        "execution_identity": "772948305436e9b65c4a2bac4036a9a009f082aac981a3ed91d2ed00edb1781c",
+        "generated_body_sha256": "b9ff799253224a1cd1077fa017db04f283262f5991bd2d64033aee38e7e43da5",
         "kind": "shared_execution",
         "output_parameters": [
           "oq",
@@ -156,7 +169,7 @@
             "analyzer_conditions": [],
             "certificate_name": "raw_batch_invariance_certificate",
             "execute_name": "raw_execute",
-            "generated_body_sha256": "c9a8b0f9ed52a7d091502d1e15a5e1631812688255428966afa25904e33dd029",
+            "generated_body_sha256": "b9ff799253224a1cd1077fa017db04f283262f5991bd2d64033aee38e7e43da5",
             "kernel": "qkv_matmul_kernel",
             "output_functions": [
               "raw_oq_after",
@@ -170,7 +183,7 @@
             ],
             "post_name": "raw_batch_invariance_raw_post",
             "pre_name": "raw_batch_invariance_raw_pre",
-            "raw_contract_digest": "a4c17d6ef4c2aee7ee5f5a46a422d91f1504309e7c63f1a4a87404082e073596",
+            "raw_contract_digest": "e0127fcceaac60c5524571da7b43557cef5be3743c853e87c157600e317737f1",
             "schema_version": 3,
             "singleton_name": null,
             "symbol_prefix": "raw_batch_invariance"
@@ -179,8 +192,8 @@
       },
       {
         "execute_name": "raw_execute",
-        "execution_identity": "ecb6f8f1dbe761696fd985afb6220189032d4cd4e9af235a393d6481de6da497",
-        "generated_body_sha256": "cb8ea5a2a3dd166ca67f09c7e861d17c9d718d5b083614a9afc25201133e1319",
+        "execution_identity": "91da514f59396843472ed9707aa1c6d41bbb350fca5c6129f870e804e6673f90",
+        "generated_body_sha256": "66cc574e0e8d9f22f38c78b246ee804a45e0b292cc7d55fb68fa31644d0fccb6",
         "kind": "shared_execution",
         "output_parameters": [
           "oq",
@@ -194,7 +207,7 @@
             "analyzer_conditions": [],
             "certificate_name": "raw_batch_invariance_certificate",
             "execute_name": "raw_execute",
-            "generated_body_sha256": "cb8ea5a2a3dd166ca67f09c7e861d17c9d718d5b083614a9afc25201133e1319",
+            "generated_body_sha256": "66cc574e0e8d9f22f38c78b246ee804a45e0b292cc7d55fb68fa31644d0fccb6",
             "kernel": "qkv_matmul_kernel",
             "output_functions": [
               "raw_oq_after",
@@ -208,7 +221,45 @@
             ],
             "post_name": "raw_batch_invariance_raw_post",
             "pre_name": "raw_batch_invariance_raw_pre",
-            "raw_contract_digest": "9846c49a9cbfd2609cc87a9c8deac351edcb1d52ddb598c36c27e7f093207826",
+            "raw_contract_digest": "296adef7caca9e2594ed262f917cf54534a1e6d4987f002936aeca315a386cc8",
+            "schema_version": 3,
+            "singleton_name": null,
+            "symbol_prefix": "raw_batch_invariance"
+          }
+        ]
+      },
+      {
+        "execute_name": "raw_execute",
+        "execution_identity": "c4e1a3d1252effa9a0bafc61d7bd500f6af807fa2b2f6757ba0f93b86c18d90d",
+        "generated_body_sha256": "8c683e3f78b380849fb8fe7435c562752fa98b60821be31a0a4818e99b2f0f08",
+        "kind": "shared_execution",
+        "output_parameters": [
+          "oq",
+          "ok",
+          "ov"
+        ],
+        "schema_version": 1,
+        "side_type": "RawSide",
+        "standalone_contracts": [
+          {
+            "analyzer_conditions": [],
+            "certificate_name": "raw_batch_invariance_certificate",
+            "execute_name": "raw_execute",
+            "generated_body_sha256": "8c683e3f78b380849fb8fe7435c562752fa98b60821be31a0a4818e99b2f0f08",
+            "kernel": "qkv_matmul_kernel",
+            "output_functions": [
+              "raw_oq_after",
+              "raw_ok_after",
+              "raw_ov_after"
+            ],
+            "output_parameters": [
+              "oq",
+              "ok",
+              "ov"
+            ],
+            "post_name": "raw_batch_invariance_raw_post",
+            "pre_name": "raw_batch_invariance_raw_pre",
+            "raw_contract_digest": "0636246c3f111f614520fe1a899cc1cb5e5c41ea17367b99f9da13cdfdac29a5",
             "schema_version": 3,
             "singleton_name": null,
             "symbol_prefix": "raw_batch_invariance"

@@ -9,40 +9,28 @@ import subprocess
 
 import pytest
 
-from spec_test_support import page_constants_source
+from spec_test_support import page_constants_source, rectangular_cases_by_kernel
 
 from ir.relational_verifier import verify_annotations
-from scripts.verification.kernel_qualification_inventory import selected_kernel_cases
 from scripts.verification.rectangular_interface_codegen import render_rectangular_interface
 
 ROOT = Path(__file__).resolve().parents[2]
 VERUS = os.environ.get("VERUS") or shutil.which("verus")
 
 
-def row_cases():
-    cases = {}
-    for contract, constants, _ in selected_kernel_cases():
-        if contract["evidence"] in {
-            "conditional_relational_certificate", "exact_effect_certificate"
-        }:
-            continue
-        cases.setdefault(contract["kernel"], (contract, constants))
-    return sorted(cases.items())
-
-
-CASES = row_cases()
+CASES = rectangular_cases_by_kernel()
 
 
 @cache
 def interface(kernel):
-    contract, constants = dict(CASES)[kernel]
+    contract, constants, _ = CASES[kernel][0]
     source = (ROOT / "kernels/triton_kernels" / contract["source"]).read_text()
     report = verify_annotations(source, kernel, constants, goal_name="batch_invariance")
     assert report.proved and report.verified_contract is not None
     return render_rectangular_interface(((report.verified_contract,),))
 
 
-@pytest.mark.parametrize("kernel", [name for name, _ in CASES])
+@pytest.mark.parametrize("kernel", sorted(CASES))
 def test_every_current_row_kernel_infers_a_binding(kernel):
     rendered = interface(kernel)
     assert "row_projection_launch_equivalence" in rendered.adapter_body
@@ -93,7 +81,7 @@ fn main() {{}}
 
 
 @pytest.mark.skipif(VERUS is None, reason="set VERUS to check inferred rectangular adapters")
-@pytest.mark.parametrize("kernel", [name for name, _ in CASES])
+@pytest.mark.parametrize("kernel", sorted(CASES))
 def test_verus_checks_every_inferred_row_adapter(tmp_path, kernel):
     path = tmp_path / "inferred_row.rs"
     path.write_text(verus_module(interface(kernel).body))

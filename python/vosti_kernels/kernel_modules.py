@@ -54,8 +54,10 @@ def validate_kernel_sources(root: str, scope: dict) -> None:
     if package_dir.resolve() != package_dir:
         raise RuntimeError("kernel package path is not canonical")
     support = scope.get("runtime_support_sources", [])
-    if not {"__init__.py", "runtime_contracts.py", "constants.py"} <= {entry["source"] for entry in support}:
-        raise RuntimeError("kernel scope must bind its initializer, runtime contracts, and constants")
+    required = {"__init__.py", "runtime_contracts.py", "constants.py", "attention_inputs.py"}
+    missing = required - {entry["source"] for entry in support}
+    if missing:
+        raise RuntimeError(f"kernel scope must bind the missing support files {sorted(missing)}")
     for entry in [*support, *scope["kernel_contracts"]]:
         source = entry["source"]
         if Path(source).name != source or not source.endswith(".py"):

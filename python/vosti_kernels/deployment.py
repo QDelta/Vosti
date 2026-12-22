@@ -12,16 +12,24 @@ import json
 from pathlib import Path
 import subprocess
 from typing import Any, Callable
-from .kernel_interfaces import (load_attention_interfaces, validate_attention_interface_case,
-                                load_mutation_interface, validate_mutation_interface_case,
-                                load_rectangular_interface, validate_rectangular_interface_case,
-                                RECTANGULAR_KERNEL_INTERFACES)
 
 from .backend_evidence import (
+    canonical_bytes,
     digest,
+    is_sha256,
     proof_specialization,
+    same_record,
     validate_backend_qualification_report,
     validate_backend_requirement_manifest,
+)
+from .kernel_interfaces import (
+    RECTANGULAR_KERNEL_INTERFACES,
+    load_attention_interfaces,
+    load_mutation_interface,
+    load_rectangular_interface,
+    validate_attention_interface_case,
+    validate_mutation_interface_case,
+    validate_rectangular_interface_case,
 )
 
 CANDIDATE_SCHEMA = "vosti.deployment-candidate.v5"
@@ -141,14 +149,6 @@ def scope_sha256(architecture: DeploymentArchitecture) -> str:
     return architecture.scope_sha256
 
 
-def _is_sha256(value: object) -> bool:
-    return (
-        isinstance(value, str)
-        and len(value) == 64
-        and all(character in "0123456789abcdef" for character in value)
-    )
-
-
 def source_provenance(root: str | Path) -> dict:
     """Best-effort base revision, not an attestation of the working files."""
     try:
@@ -193,7 +193,7 @@ def bind_launches_to_proof_cases(
         identity = (
             case["source"],
             case["kernel"],
-            tuple(sorted(case["specialization"].items())),
+            canonical_bytes(case["specialization"]),
         )
         if identity in by_identity:
             raise ValueError(f"duplicate proof case {identity}")
@@ -212,7 +212,7 @@ def bind_launches_to_proof_cases(
             if identity[0] == contract["source"]
             and identity[1] == contract["kernel"]
             and all(
-                case["specialization"].get(key) == value
+                same_record(case["specialization"].get(key), value)
                 for key, value in configured.items()
             )
         ]
@@ -273,12 +273,12 @@ def validate_candidate(
     }
     if runtime != expected_runtime:
         raise ValueError("deployment candidate runtime differs from its scope")
-    if candidate.get("selection_policy") != {
+    if not same_record(candidate.get("selection_policy"), {
         "batch_dimensions_used": [],
         "model_dimensions_used": True,
         "hardware_profile_observed": True,
         "architecture_scope": scope["architecture"],
-    }:
+    }):
         raise ValueError("deployment candidate selection policy differs from scope")
     environment = candidate.get("environment")
     if not isinstance(environment, dict) or environment.get("backend") != "cuda":
@@ -293,14 +293,14 @@ def validate_candidate(
         raise ValueError("deployment candidate has invalid model metadata")
     if not isinstance(model["directory_name"], str) or not model["directory_name"]:
         raise ValueError("deployment candidate has no model directory identity")
-    if not _is_sha256(model["config_sha256"]):
+    if not is_sha256(model["config_sha256"]):
         raise ValueError("deployment candidate has no config digest")
     try:
         profile = architecture.model_profile_for_name(model["catalog_name"])
     except ValueError as error:
         raise ValueError("deployment candidate names an unknown model profile") from error
     expected_config = architecture.model_config(profile)
-    if model["resolved_config"] != expected_config:
+    if not same_record(model["resolved_config"], expected_config):
         raise ValueError("deployment candidate resolved config is outside scope")
 
     proof_cases = candidate.get("kernel_cases")
@@ -336,9 +336,8 @@ def validate_candidate(
             raise ValueError("proof case is absent from the kernel catalog")
         if case["source_sha256"] != source_contracts[0]["source_sha256"]:
             raise ValueError("proof case source digest differs from scope")
-        if not _is_sha256(case.get("structural_contract_digest")) or not (
-            isinstance(case.get("structural_check_count"), int)
-            and not isinstance(case.get("structural_check_count"), bool)
+        if not is_sha256(case.get("structural_contract_digest")) or not (
+            type(case.get("structural_check_count")) is int
             and case["structural_check_count"] > 0
         ):
             raise ValueError("proof case has no structural certificate")
@@ -349,9 +348,8 @@ def validate_candidate(
                 isinstance(semantic, dict)
                 and set(semantic) == {"kind", "contract_digest", "check_count"}
                 and semantic.get("kind") == semantic_kind
-                and _is_sha256(semantic.get("contract_digest"))
-                and isinstance(semantic.get("check_count"), int)
-                and not isinstance(semantic.get("check_count"), bool)
+                and is_sha256(semantic.get("contract_digest"))
+                and type(semantic.get("check_count")) is int
                 and semantic["check_count"] > 0
             ):
                 raise ValueError(
@@ -361,7 +359,7 @@ def validate_candidate(
             raise ValueError(
                 "proof case claims an unexpected semantic certificate"
             )
-        if semantic_kind == "conditional_selected_row":
+        if semantic_kind == "conditional_selected_row" or source_contracts[0]["wrapper"] == "gqa_merge":
             if attention_interfaces is None:
                 attention_interfaces = load_attention_interfaces()
             validate_attention_interface_case(case, attention_interfaces)
@@ -387,7 +385,7 @@ def validate_candidate(
     expected_launches = bind_launches_to_proof_cases(
         architecture, proof_cases, profile_name=model["catalog_name"]
     )
-    if launches != expected_launches:
+    if not same_record(launches, expected_launches):
         raise ValueError("launch plan differs from the closed scope")
     for launch in launches:
         if set(launch) != _LAUNCH_FIELDS:
@@ -442,7 +440,7 @@ def load_bundle(
     )
     deployment = json.loads((root / "deployment.json").read_text())
     reconstructed = seal_candidate(architecture, candidate, report)
-    if deployment != reconstructed:
+    if not same_record(deployment, reconstructed):
         raise ValueError("deployment differs from its candidate/report")
     return {
         "candidate": candidate,
@@ -471,18 +469,18 @@ def validate_runtime_binding(
     report = bundle["report"]
     deployment = bundle["deployment"]
     reconstructed = seal_candidate(architecture, candidate, report)
-    if deployment != reconstructed:
+    if not same_record(deployment, reconstructed):
         raise ValueError("runtime deployment bundle does not reconstruct exactly")
     if deployment.get("engine_reachable") is not False:
         raise ValueError("runtime deployment bundle illegally claims engine reachability")
     expected_config = json.loads(json.dumps(resolved_config))
-    if deployment["model"]["resolved_config"] != expected_config:
+    if not same_record(deployment["model"]["resolved_config"], expected_config):
         raise ValueError("runtime model config differs from the deployment seal")
     if deployment["model"]["config_sha256"] != model_config_sha256:
         raise ValueError("runtime model config digest differs from the deployment seal")
     if deployment["scope_sha256"] != scope_sha256(architecture):
         raise ValueError("runtime scope differs from the deployment seal")
-    if deployment["environment"] != environment:
+    if not same_record(deployment["environment"], environment):
         raise ValueError("runtime environment differs from the deployment seal")
     profile = architecture.model_profile_for_config(expected_config)
     if deployment["model"]["catalog_name"] != profile["model"]["name"]:
@@ -495,12 +493,12 @@ def validate_runtime_binding(
         }
         for launch in deployment["launches"]
     ]
-    if projected != profile["launches"]:
+    if not same_record(projected, profile["launches"]):
         raise ValueError("runtime launches differ from its source scope")
     for launch in deployment["launches"]:
         configured = proof_specialization(launch["config"])
         if any(
-            launch["proof_specialization"].get(key) != value
+            not same_record(launch["proof_specialization"].get(key), value)
             for key, value in configured.items()
         ):
             raise ValueError("runtime launch proof specialization differs from config")

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Callable
 
+from kernels.triton_kernels.constants import PAGE_SIZE
+
 
 KernelSelector = Callable[..., dict]
 
@@ -38,7 +40,9 @@ DENSE_CONFIG_FIELDS_BY_WRAPPER = {
         "num_warps",
         "num_stages",
     },
-    "paged_attention": {
+    "gqa_split": {"BLOCK_M", "BLOCK_N", "PACK", "SPLITS", "D_HEAD", "num_warps", "num_stages"},
+    "gqa_merge": {"BLOCK", "SPLITS", "D_HEAD", "num_warps", "num_stages"},
+    "paged_attention_swa": {
         "BLOCK_M",
         "BLOCK_N",
         "D_HEAD",
@@ -56,14 +60,43 @@ DENSE_KEY_FIELDS_BY_WRAPPER = {
     "rotary_embed": {"width"},
     "linear": {"n", "k"},
     "qkv_linear": {"q_width", "kv_width", "k"},
-    "paged_attention": {"head_dim"},
+    "paged_attention_swa": {"head_dim", "window_size"},
+    "gqa_split": {"head_dim", "pack"},
+    "gqa_merge": {"head_dim"},
 }
+
+
+# @kernel-bridge-begin dense_launch_plan::attention_stages
+def attention_stage_keys(
+    heads: int, kv_heads: int, head_dim: int,
+) -> tuple[tuple[str, dict], tuple[str, dict]]:
+    """The split kernel packs a KV group. Its merge is shared across packing ratios."""
+    if (type(heads) is not int or type(kv_heads) is not int or type(head_dim) is not int
+            or kv_heads <= 0 or heads <= 0 or head_dim <= 0 or heads % kv_heads):
+        raise ValueError("full attention requires complete KV groups")
+    return (
+        ("gqa_split", {"head_dim": head_dim, "pack": heads // kv_heads}),
+        ("gqa_merge", {"head_dim": head_dim}),
+    )
+
+
+def attention_stages(heads: int, kv_heads: int, head_dim: int) -> list[dict]:
+    """Add offline call-site metadata to the exact keys used during serving."""
+    return [
+        {"wrapper": wrapper, "sites": [wrapper], "key": key}
+        for wrapper, key in attention_stage_keys(heads, kv_heads, head_dim)
+    ]
+# @kernel-bridge-end dense_launch_plan::attention_stages
 
 
 def launch_identity(
     wrapper: str, key: dict
 ) -> tuple[str, tuple[tuple[str, int], ...]]:
-    return wrapper, tuple(sorted((name, int(value)) for name, value in key.items()))
+    # Coercing with int() would let a different key (e.g. PACK=2.5) name a
+    # qualified launch. Python also considers True, 1.0 and 1 equal.
+    if any(type(value) is not int or value <= 0 for value in key.values()):
+        raise ValueError("static launch key values must be positive integers")
+    return wrapper, tuple(sorted(key.items()))
 
 
 def _matmul_sites(shape: dict) -> tuple[tuple[str, int, int], ...]:
@@ -179,13 +212,7 @@ def derive_static_launch_plan(
         }
         matmul_by_nk[(n, k)] = launch
         launches.append(launch)
-    launches.append(
-        {
-            "wrapper": "paged_attention",
-            "sites": ["paged_attention"],
-            "key": {"head_dim": shape["head_dim"]},
-        }
-    )
+    launches.extend(attention_stages(shape["num_heads"], shape["num_kv_heads"], shape["head_dim"]))
     return materialize_static_launch_plan(launches, selectors)
 
 
@@ -281,7 +308,7 @@ def required_model_launch_inventory(model: dict) -> list[dict]:
         ("model_matmul_0", vocab_size, hidden),
     ):
         add("linear", site, {"n": n, "k": k})
-    add("paged_attention", "paged_attention", {"head_dim": head_dim})
+    inventory.extend(attention_stages(num_heads, num_kv_heads, head_dim))
     return inventory
 
 
@@ -375,7 +402,15 @@ def validate_dense_launch(launch: dict) -> None:
         key["width"] != config["D"] or config["HD"] * 2 != config["D"]
     ):
         raise ValueError("rotary launch key and config disagree")
-    if wrapper == "paged_attention" and key["head_dim"] != config["D_HEAD"]:
+    if wrapper in {"gqa_split", "gqa_merge"} and config["SPLITS"] != 4:
+        raise ValueError("invalid split attention geometry")
+    if wrapper == "gqa_split" and (key["pack"] != config["PACK"] or config["BLOCK_N"] != PAGE_SIZE):
+        raise ValueError("split attention packing or page width disagrees")
+    if wrapper == "gqa_merge" and config["BLOCK"] != 1:
+        raise ValueError("split attention merge processes one head per program")
+    if wrapper == "paged_attention_swa" and PAGE_SIZE % config["BLOCK_N"]:
+        raise ValueError("sliding-attention tile must divide a cache page")
+    if wrapper in {"paged_attention_swa", "gqa_split", "gqa_merge"} and key["head_dim"] != config["D_HEAD"]:
         raise ValueError("paged-attention launch key and config disagree")
 
 
@@ -385,6 +420,8 @@ __all__ = [
     "QK_NORM_DISABLED",
     "QK_NORM_KINDS",
     "QK_NORM_RMS",
+    "attention_stage_keys",
+    "attention_stages",
     "derive_static_launch_plan",
     "launch_identity",
     "materialize_static_launch_plan",

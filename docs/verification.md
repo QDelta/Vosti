@@ -200,6 +200,15 @@ is preserved across admission, publication, reuse, append, deallocation, and
 eviction. Family cache adapters prove that their post-store K/V fold satisfies
 the common canonical continuation laws.
 
+The scheduler records each full page's physical parent separately from the
+hash index used for lookup. Two requests admitted in the same step may build
+different physical copies of the same prefix. Only the first copy wins the
+index entry. Publishing descendants of the other copy would block future
+lookups, since the matcher checks the exact parent ID at every page. The
+publisher therefore continues recording provenance on both copies and
+indexes only the reachable chain. See `tests/prefix_cache.rs` and
+`tests/cache_scheduler_pressure.rs` for the duplicate-parent regressions.
+
 For sliding-window attention, these proofs conservatively retain and compare
 the complete causal prefix. They validate SWA execution and relocation, not
 window-only dependence or memory-efficient KV eviction.

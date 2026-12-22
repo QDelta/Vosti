@@ -1,25 +1,58 @@
+import argparse
 import hashlib
 import json
 import tempfile
 from pathlib import Path
 import unittest
+from unittest import mock
 
 import numpy as np
 
 from scripts.checks.reference import (
     FAMILIES,
+    _check_unified_text_weights,
     _checkpoint_manifest,
     _checkpoint_unchanged,
     _combine_error_summaries,
     _load_array,
     _load_single_observed_row,
     _logit_error_summary,
+    _prompt_tokens,
     _read_outputs,
     _read_single_output,
+    _threshold,
 )
 
 
 class ModelReferenceTests(unittest.TestCase):
+    def test_thresholds_must_be_finite_and_nonnegative(self):
+        for invalid in ("-1", "NaN", "inf", "-inf"):
+            with self.subTest(invalid=invalid), self.assertRaises(argparse.ArgumentTypeError):
+                _threshold(invalid)
+        self.assertEqual(_threshold("0"), 0.0)
+        self.assertEqual(_threshold("1.0"), 1.0)
+
+    def test_prompt_rendering_is_opt_in_and_does_not_duplicate_special_tokens(self):
+        tokenizer = mock.Mock()
+        tokenizer.encode.return_value = [1, 2]
+        self.assertEqual(_prompt_tokens(tokenizer, "Q", chat=False), ("Q", [1, 2]))
+        tokenizer.apply_chat_template.assert_not_called()
+        tokenizer.encode.assert_called_once_with("Q")
+        tokenizer.apply_chat_template.return_value = "<bos>Q<turn>"
+        self.assertEqual(_prompt_tokens(tokenizer, "Q", chat=True), ("<bos>Q<turn>", [1, 2]))
+        tokenizer.apply_chat_template.assert_called_once_with(
+            [{"role": "user", "content": "Q"}], tokenize=False, add_generation_prompt=True
+        )
+        tokenizer.encode.assert_called_with("<bos>Q<turn>", add_special_tokens=False)
+
+    def test_unified_reference_requires_all_language_weights(self):
+        info = dict(unexpected_keys=["model.vision_embedder.patch_dense.weight"],
+                    missing_keys=[], mismatched_keys=[], error_msgs=[])
+        _check_unified_text_weights(info)
+        for key in info:
+            with self.subTest(field=key), self.assertRaisesRegex(RuntimeError, "exact text weights"):
+                _check_unified_text_weights({**info, key: ["model.language_model.embed_tokens.weight"]})
+
     def test_every_supported_family_has_one_reference_configuration(self) -> None:
         self.assertEqual(set(FAMILIES), {"qwen3", "gemma3", "gemma4", "llama3"})
         for family in FAMILIES.values():

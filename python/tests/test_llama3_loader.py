@@ -3,11 +3,12 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest import mock
+import weakref
 
 import torch
 from safetensors.torch import save_file
 
-from vosti_kernels.model_families.llama3 import physical as llama3_physical
+from vosti_kernels.model_families.llama3 import loader, physical as llama3_physical
 from vosti_kernels.model_families.llama3.loader import (
     LLAMA3_LAYER_WEIGHT_ROLES,
     expected_checkpoint_shapes,
@@ -114,6 +115,35 @@ class Llama3LoaderTests(unittest.TestCase):
         self.assertIsNot(loaded["embed_weight"], loaded["lm_head"])
         gate = loaded["layers"][0][LLAMA3_LAYER_WEIGHT_ROLES.index("gate_up_proj")]
         self.assertEqual(tuple(gate.shape), (12, 4))
+
+    def test_gate_and_up_weights_are_released_between_layers(self) -> None:
+        config = parse_text_config(tiny_config())
+        raw = {key: torch.zeros(shape, dtype=torch.bfloat16)
+               for key, shape in expected_checkpoint_shapes(config).items()}
+        for layer in range(config.num_hidden_layers):
+            raw[f"model.layers.{layer}.mlp.gate_proj.weight"].fill_(layer + 1)
+            raw[f"model.layers.{layer}.mlp.up_proj.weight"].fill_(layer + 3)
+        previous = []
+        concatenate = torch.cat
+
+        def pack(tensors, dim):
+            self.assertTrue(all(ref() is None for ref in previous))
+            previous.extend(weakref.ref(tensor) for tensor in tensors)
+            return concatenate(tensors, dim=dim)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            (path / "config.json").write_text(json.dumps(tiny_config()))
+            with mock.patch.object(loader, "inspect_text_checkpoint", return_value=config), \
+                 mock.patch.object(loader, "_load_raw_tensors", return_value=raw), \
+                 mock.patch.object(torch, "cat", new=pack):
+                loaded = load_text_weights(path)
+        self.assertEqual(len(previous), 2 * config.num_hidden_layers)
+        self.assertTrue(all(ref() is None for ref in previous))
+        for layer, weights in enumerate(loaded["layers"]):
+            packed = weights[LLAMA3_LAYER_WEIGHT_ROLES.index("gate_up_proj")]
+            self.assertTrue(torch.all(packed[:6] == layer + 1))
+            self.assertTrue(torch.all(packed[6:] == layer + 3))
 
     def test_tied_checkpoint_uses_embedding_as_lm_head(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

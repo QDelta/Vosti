@@ -71,6 +71,13 @@ deployments, without editing the engine. Keep the binary and build record with
 the experiment. The runner snapshots the controller separately from the
 serving source.
 
+The native driver accepts all four deployed families (`llama3`, `qwen3`,
+`gemma3` and `gemma4`) in `checkpoint.model`. The cross-engine campaign has
+its own four-checkpoint selection. For native measurements on a larger
+checkpoint, size `VOSTI_NUM_BLOCKS` for the device and the four simultaneous
+requests. Include the uncached prompt and generated tokens when checking
+that all four sequences fit.
+
 Use `--models`, `--modes`, `--contexts` and `--measured 1` for a small validation
 before the full default campaign. Both commands require fresh output paths:
 

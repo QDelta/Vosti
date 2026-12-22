@@ -5,7 +5,8 @@ use pyo3::{prelude::*, types::PyAnyMethods};
 use serde_json::{json, Value};
 use vosti_verus::{exec::{engine::Engine, request_state::{AdmissionStatus, NewRequest}},
     boundary::tensor_runtime::{self as RT, CudaGraphOverlay}, types::BLOCK_SIZE};
-use vosti_verus::boundary::model_families::{gemma3, gemma4, llama3};
+use vosti_verus::boundary::model_families::{gemma3, gemma4, llama3, qwen3};
+use vosti_verus::model_config::ModelArchitecture;
 
 mod engine_setup { include!(env!("VOSTI_ALIGNED_ENGINE_SETUP")); }
 
@@ -51,9 +52,15 @@ fn main() {
         "gemma3" => gemma3::deployment::qualify_checkpoint(gemma3::deployment::load_checkpoint(&model, &device), &bundle),
         "gemma4" => gemma4::deployment::qualify_checkpoint(gemma4::deployment::load_checkpoint(&model, &device), &bundle),
         "llama3" => llama3::deployment::qualify_checkpoint(llama3::deployment::load_checkpoint(&model, &device), &bundle),
-        _ => panic!("unsupported matrix family"),
+        "qwen3" => qwen3::deployment::qualify_checkpoint(qwen3::deployment::load_checkpoint(&model, &device), &bundle),
+        _ => panic!("unsupported matrix family {family:?}"),
     };
-    let arch = match family { "gemma3" => "gemma3_text", "gemma4" => "gemma4_text", _ => "llama3" };
+    let arch = match &config.architecture {
+        ModelArchitecture::Gemma3Text => "gemma3_text",
+        ModelArchitecture::Gemma4Text => "gemma4_text",
+        ModelArchitecture::Llama3 => "llama3",
+        ModelArchitecture::Qwen3 => "qwen3",
+    };
     let blocks = engine_setup::configured_blocks(&weights, &device, Some(1152));
     let (mut engine, overlay) = engine_setup::initialize_qualified_engine(arch, 4,
         blocks, weights, runtime, perms, config, vec![]);

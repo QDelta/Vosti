@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ...dense_launch_plan import validate_launch_inventory
+from ...dense_launch_plan import attention_stages, validate_dense_launch, validate_launch_inventory
 from ...model_profile import (
     validate_kernel_catalog,
     is_sha256 as _is_sha256,
@@ -148,8 +148,7 @@ def launch_inventory(profile: dict[str, Any]) -> list[dict[str, Any]]:
          "key": {"width": head_dim}},
         {"wrapper": "store_kv_cache", "sites": ["store_k", "store_v"],
          "key": {"kvd": kv_width}},
-        {"wrapper": "paged_attention", "sites": ["full_attention"],
-         "key": {"head_dim": head_dim}},
+        *attention_stages(model["num_attention_heads"], model["num_key_value_heads"], head_dim),
         {"wrapper": "paged_attention_swa",
          "sites": ["sliding_attention"], "key": {
              "head_dim": head_dim, "window_size": int(model["sliding_window"]),
@@ -298,6 +297,9 @@ def _validate_scope() -> None:
             raise RuntimeError("Gemma 3 profile does not cover every wrapper")
         try:
             validate_launch_inventory(launch_inventory(profile), launches)
+            for launch in launches:
+                if launch["wrapper"] in {"gqa_split", "gqa_merge", "paged_attention_swa"}:
+                    validate_dense_launch(launch)
         except ValueError as error:
             raise RuntimeError(
                 f"Gemma 3 profile launch inventory is invalid: {error}"

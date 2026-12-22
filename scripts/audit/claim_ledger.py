@@ -337,9 +337,15 @@ def validate_runtime_inventory(surface: dict, scope: dict) -> tuple[list[dict], 
             require(entry["scope"] != "claim_reachable", f"claim-reachable boundary {item!r} is unattested")
         else:
             require(isinstance(entry["source_span"], str) and entry["source_span"], f"attested boundary {item!r} has no span")
-            require(referenced_span(entry["attestation"], entry["source_span"], contracts, bridges), f"attestation does not cover {item!r}")
-            prefix, owner = entry["attestation"].split(":", 1)
-            (used_contracts if prefix == "engine_kernel_contract" else used_bridges).add(owner)
+            # Several kernel contracts may share a single trusted runtime function.
+            owners = entry["attestation"] if isinstance(entry["attestation"], list) else [entry["attestation"]]
+            require(owners and all(isinstance(owner, str) for owner in owners)
+                    and len(owners) == len(set(owners)), f"invalid attestation list for {item!r}")
+            for attestation in owners:
+                require(referenced_span(attestation, entry["source_span"], contracts, bridges),
+                        f"attestation does not cover {item!r}")
+                prefix, owner = attestation.split(":", 1)
+                (used_contracts if prefix == "engine_kernel_contract" else used_bridges).add(owner)
         declared[item] = entry
     actual = {
         record["identity"]

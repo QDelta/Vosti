@@ -26,9 +26,7 @@ if (Path(_KERNEL_ROOT) / "ir").is_dir() and _KERNEL_ROOT not in sys.path:
 from vosti_kernels.model_profile import load_scope
 from ir.annotations import parse_verif_goal
 from ir.annotation_lowering import lower_proof_goal
-from triton_kernels.fattn_paged import CONFIGS as FATTN_CONFIGS
-from triton_kernels.fattn_paged import PAGE_SIZE
-from triton_kernels.fattn_paged import select_config as select_fattn_paged_config
+from triton_kernels.constants import PAGE_SIZE
 from triton_kernels.matmul import (
     CONFIG_INDEX_BY_NK,
     select_config as select_matmul_config,
@@ -437,11 +435,9 @@ def linear_static_policy(scope: DenseKernelScope) -> dict:
     }
 
 
-def _shape_cases(
+def selected_deployment_cases(
     scope: DenseKernelScope,
     shape: dict,
-    *,
-    attention_configs: tuple[dict, ...],
     additional_matmul_nk: tuple[tuple[int, int], ...] = (),
 ) -> list[tuple[str, str, dict]]:
     cases = []
@@ -455,49 +451,13 @@ def _shape_cases(
 
     launches = selected_launch_configs(scope, shape, additional_matmul_nk)
     for launch in launches:
-        if launch["wrapper"] == "paged_attention":
-            continue
         contract = scope.contracts_by_wrapper[launch["wrapper"]]
-        add(
-            contract["source"],
-            contract["kernel"],
-            constexpr_values(launch["config"]),
-        )
+        constants = constexpr_values(launch["config"])
+        if launch["wrapper"] == "gqa_split":
+            constants["PAGE_BLOCK_SIZE"] = PAGE_SIZE
+        add(contract["source"], contract["kernel"], constants)
 
-    for config in attention_configs:
-        constants = constexpr_values(config)
-        if PAGE_SIZE % constants["BLOCK_N"] != 0:
-            raise ValueError(
-                f"attention config {constants} does not divide page size "
-                f"{PAGE_SIZE} for {shape['name']}"
-            )
-        contract = scope.contracts_by_wrapper["paged_attention"]
-        add(
-            contract["source"],
-            contract["kernel"],
-            {
-                **constants,
-                "D_HEAD": shape["head_dim"],
-                "PAGE_BLOCK_SIZE": PAGE_SIZE,
-            },
-        )
     return cases
-
-
-def selected_deployment_cases(
-    scope: DenseKernelScope,
-    shape: dict,
-    additional_matmul_nk: tuple[tuple[int, int], ...] = (),
-) -> list[tuple[str, str, dict]]:
-    """Return only the exact specializations selected for one deployment."""
-
-    attention = select_fattn_paged_config(shape["head_dim"])
-    return _shape_cases(
-        scope,
-        shape,
-        attention_configs=(attention,),
-        additional_matmul_nk=additional_matmul_nk,
-    )
 
 
 def deployed_cases(scope: DenseKernelScope) -> list:
@@ -506,15 +466,7 @@ def deployed_cases(scope: DenseKernelScope) -> list:
     cases = []
     identities = set()
     for shape in scope.deployed_shapes:
-        compatible = tuple(
-            config
-            for config in FATTN_CONFIGS
-            if PAGE_SIZE % config["BLOCK_N"] == 0
-        )
-        for source, kernel, constants in _shape_cases(
-            scope,
-            shape, attention_configs=compatible
-        ):
+        for source, kernel, constants in selected_deployment_cases(scope, shape):
             identity = (source, kernel, tuple(sorted(constants.items())))
             if identity not in identities:
                 identities.add(identity)

@@ -1,5 +1,6 @@
 """Trust declarations in generated inline modules keep distinct identities."""
 
+from collections import Counter
 from pathlib import Path
 import sys
 
@@ -87,8 +88,12 @@ def test_current_production_trust_identities_are_unique():
                scan_rust_trust_records(path) + scan_external_type_records(path)]
     assert len(records) == len({r["identity"] for r in records})
     attention = [r for r in records if r["identity"].startswith("boundary::backend_certificates::attention::")]
-    assert len(attention) == 30
-    assert len({r["identity"].split("::")[3] for r in attention}) == 5
+    assert Counter(r["identity"].split("::")[3] for r in attention) == {
+        "swa_d128": 6, "swa_d256": 6,
+        "merge_d128": 2, "merge_d256": 2, "merge_d512": 2,
+        "split_d128_p2": 6, "split_d128_p3": 6, "split_d128_p4": 6, "split_d128_p8": 6,
+        "split_d256_p2": 6, "split_d512_p8": 6, "split_d512_p16": 6,
+    }
 
 
 def test_function_extents_do_not_include_the_next_declaration(tmp_path):

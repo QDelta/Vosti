@@ -6,6 +6,8 @@ pub open spec fn selected_runtime_assumptions(
     __SELECTED_CONDITIONS__
 }
 
+#[verifier::spinoff_prover]
+#[verifier::rlimit(30)]
 pub proof fn checked_selected_row_projection(
     qa: Tensor2D, ka: KVCacheLayerRepr, va: KVCacheLayerRepr, row_a: Seq<BlockId>, kl_a: nat,
     qb: Tensor2D, kb: KVCacheLayerRepr, vb: KVCacheLayerRepr, row_b: Seq<BlockId>, kl_b: nat,
@@ -27,7 +29,7 @@ pub proof fn checked_selected_row_projection(
         kl_a - qa.len() + ja == kl_b - qb.len() + jb,
         qa[ja] == qb[jb],
         h > 0, hkv > 0, hkv <= h, h % hkv == 0,
-        __WINDOW_REQUIREMENT__
+        __BINDING_REQUIREMENT__
         forall|pos: nat| pos <= kl_a - qa.len() + ja ==>
             (#[trigger] common::cache_at(ka, common::block_table_slot(row_a, pos)))
                 == common::cache_at(kb, common::block_table_slot(row_b, pos)),
@@ -93,22 +95,6 @@ pub proof fn checked_selected_row_projection(
         PL::lemma_rectangular_cache_lookup(vb, row_b, PL::page_table_width(seq![row_b]),
             page as nat, offset as nat);
     }
-    let free = __SELECTED_FREE__ { __PORT_LEFT_SELECTOR__: ja, __PORT_RIGHT_SELECTOR__: jb };
-    assert(__SELECTED_PRE__(left, right, free));
-    __SELECTED_CERT__(left, right, free);
-    let a = __EXEC__(left);
-    let b = __EXEC__(right);
-    assert(__SELECTED_POST__(a, b, free));
-    assert(TS::tensor3d_shape(a.__PORT_OUTPUT__, qa.len(), h, __D__));
-    assert(TS::tensor3d_shape(b.__PORT_OUTPUT__, qb.len(), h, __D__));
-    assert forall|r: int, g: int, c: int|
-        0 <= r < 1 && 0 <= g < h && 0 <= c < __D__ implies
-            (#[trigger] a.__PORT_OUTPUT__[ja + r][g][c]) == b.__PORT_OUTPUT__[jb + r][g][c] by {
-        assert(a.__PORT_OUTPUT__[free.__PORT_LEFT_SELECTOR__ + r][0 + g][0 + c]
-            == b.__PORT_OUTPUT__[free.__PORT_RIGHT_SELECTOR__ + r][0 + g][0 + c]);
-    }
-    TL::lemma_merge_last_axis_region_equality(a.__PORT_OUTPUT__, b.__PORT_OUTPUT__, ja, jb, 1, h, __D__);
-    assert(TL::merge_last_axis(a.__PORT_OUTPUT__).subrange(ja, ja + 1)[0]
-        == TL::merge_last_axis(b.__PORT_OUTPUT__).subrange(jb, jb + 1)[0]);
+__SELECTED_PROJECTION__
 }
 }

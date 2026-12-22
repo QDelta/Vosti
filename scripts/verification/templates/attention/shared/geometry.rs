@@ -9,7 +9,7 @@ pub open spec fn model_binding_valid(
     && geometry.num_key_value_heads > 0
     && geometry.num_key_value_heads <= geometry.num_attention_heads
     && geometry.num_attention_heads % geometry.num_key_value_heads == 0
-    __WINDOW_VALIDITY__
+    __BINDING_VALIDITY__
 }
 
 pub open spec fn bound_row_operation(

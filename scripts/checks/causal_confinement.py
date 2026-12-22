@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Empirical causal-confinement check for the paged-attention kernel.
+"""Empirical causal-confinement check for deployed attention kernels.
 
 The verified model defines attention row `j` of a request as a function of
-its query row and the causally visible K/V window
-[0, k_len - q_len + j + 1).  kernels's mask-aware dependency analysis now
+its query row and the causally visible K/V prefix
+[0, k_len - q_len + j + 1).  The mask-aware dependency analysis
 proves this property conditionally for the translated kernel. This independent
 hardware check pressures the remaining analyzer-to-compiled-kernel and
 framework-launch bridge: perturbing cache content beyond a row's causal extent
@@ -34,17 +34,16 @@ kernel_root = os.path.abspath(
     )
 )
 sys.path.insert(0, kernel_root)
+sys.path.insert(0, str(repo_root / "python"))
 
 import torch  # noqa: E402
-from triton_kernels.fattn_paged import (  # noqa: E402
-    PAGE_SIZE,
-    fattn_varlen_paged_fwd_block_ptr,
-    select_config,
-)
+from triton_kernels import fattn_paged_swa, gqa_merge, gqa_split  # noqa: E402
+from triton_kernels.constants import PAGE_SIZE as PAGE  # noqa: E402
+from vosti_kernels.kernel_interfaces import load_attention_interfaces  # noqa: E402
 
 DEV, DT = "cuda", torch.bfloat16
-H, HKV, D = 4, 2, 128
-PAGE = PAGE_SIZE
+# Use two KV heads to distinguish group and row addressing at every width.
+HKV = 2
 NUM_PAGES = 8
 MAXP = 3
 
@@ -57,40 +56,41 @@ CU_K = [0, K_LENS[0], K_LENS[0] + K_LENS[1]]
 BT = [[0, 1, 2], [3, 0, 0]]  # B pads with page 0 (never read: 1 page suffices)
 
 
-def run(q, k_cache, v_cache, cu_q, cu_k, bt):
-    launch_config = select_config(D)
-    out = fattn_varlen_paged_fwd_block_ptr(
-        q, k_cache, v_cache, cu_q, cu_k,
-        max(Q_LENS), max(K_LENS),
-        softmax_scale=D ** -0.5,
-        block_table=bt,
-        launch_config=launch_config,
-    )
-    return out.clone()
-
-
-def rows_equal(a, b, rows):
-    return [bool(torch.equal(a[r], b[r])) for r in rows]
-
-
-def main() -> None:
-    torch.manual_seed(0)
+def check_layout(dim: int, pack: int | None) -> None:
+    heads = HKV * (pack or 2)
     tq = CU_Q[-1]
-    q = torch.randn(tq, H, D, device=DEV, dtype=DT)
-    k_cache = torch.randn(NUM_PAGES, PAGE, HKV, D, device=DEV, dtype=DT)
-    v_cache = torch.randn(NUM_PAGES, PAGE, HKV, D, device=DEV, dtype=DT)
+    q = torch.randn(tq, heads, dim, device=DEV, dtype=DT)
+    k_cache = torch.randn(NUM_PAGES, PAGE, HKV, dim, device=DEV, dtype=DT)
+    v_cache = torch.randn_like(k_cache)
     cu_q = torch.tensor(CU_Q, device=DEV, dtype=torch.int32)
     cu_k = torch.tensor(CU_K, device=DEV, dtype=torch.int32)
     bt = torch.tensor(BT, device=DEV, dtype=torch.int32)
 
-    base = run(q, k_cache, v_cache, cu_q, cu_k, bt)
+    def run(k, v):
+        if pack is None:
+            out = fattn_paged_swa.fattn_varlen_paged_swa(
+                q, k, v, cu_q, cu_k, max(Q_LENS), max(K_LENS),
+                window_size=1024, softmax_scale=dim**-0.5, block_table=bt,
+                launch_config=fattn_paged_swa.select_config(dim, 1024),
+            )
+        else:
+            partials, logs = gqa_split.launch(
+                q, k, v, cu_q, cu_k, max(Q_LENS), max(K_LENS), bt,
+                softmax_scale=dim**-0.5,
+                launch_config=gqa_split.select_config(dim, pack),
+            )
+            out = gqa_merge.launch(partials, logs, launch_config=gqa_merge.select_config(dim))
+        # Byte equality also distinguishes the signs of zero.
+        return out.contiguous().view(torch.uint8).clone()
+
+    base = run(k_cache, v_cache)
     failures = []
 
     # Case 1: pages nobody maps (4..7).
     kc, vc = k_cache.clone(), v_cache.clone()
     kc[4:] = torch.randn_like(kc[4:])
     vc[4:] = torch.randn_like(vc[4:])
-    out = run(q, kc, vc, cu_q, cu_k, bt)
+    out = run(kc, vc)
     if not torch.equal(out, base):
         failures.append("case1: unmapped-page perturbation changed some output row")
 
@@ -101,7 +101,7 @@ def main() -> None:
     vc[2, 2:] = torch.randn_like(vc[2, 2:])
     kc[3, 3:] = torch.randn_like(kc[3, 3:])
     vc[3, 3:] = torch.randn_like(vc[3, 3:])
-    out = run(q, kc, vc, cu_q, cu_k, bt)
+    out = run(kc, vc)
     if not torch.equal(out, base):
         failures.append("case2: beyond-k_len perturbation changed some output row")
 
@@ -111,8 +111,8 @@ def main() -> None:
     kc, vc = k_cache.clone(), v_cache.clone()
     kc[1, PAGE - 1] = torch.randn_like(kc[1, PAGE - 1])
     vc[1, PAGE - 1] = torch.randn_like(vc[1, PAGE - 1])
-    out = run(q, kc, vc, cu_q, cu_k, bt)
-    eq = rows_equal(out, base, range(tq))
+    out = run(kc, vc)
+    eq = [torch.equal(out[r], base[r]) for r in range(tq)]
     # A rows 0,1 (global rows 0,1) and B rows (global 5,6,7) must be identical.
     for r in [0, 1, 5, 6, 7]:
         if not eq[r]:
@@ -121,14 +121,23 @@ def main() -> None:
     if all(eq[r] for r in [2, 3, 4]):
         failures.append("case3: perturbation invisible to ALL rows — test is vacuous")
 
+    label = f"split group={pack}" if pack is not None else "sliding"
     if failures:
-        for f in failures:
-            print(f"FAILED: {f}")
-        sys.exit(1)
+        raise RuntimeError(f"{label} d={dim} " + ", ".join(failures))
     changed = [r for r in [2, 3, 4] if not eq[r]]
-    print(f"causal-confinement check passed: unmapped/beyond-k_len perturbations "
-          f"bit-invisible; position-{2 * PAGE - 1} perturbation confined to "
-          f"late rows {changed}")
+    print(f"PASS {label} d={dim}, visible perturbation changed rows {changed}")
+
+
+def main() -> None:
+    torch.manual_seed(0)
+    manifest = load_attention_interfaces()
+    for stage in manifest["split_gqa"]:
+        if stage["stage"] == "split":
+            check_layout(stage["head_dim"], stage["pack"])
+    for interface in manifest["interfaces"]:
+        if not interface["sliding_window"]:
+            raise RuntimeError("unhandled single-stage attention implementation")
+        check_layout(interface["head_dim"], None)
 
 
 if __name__ == "__main__":

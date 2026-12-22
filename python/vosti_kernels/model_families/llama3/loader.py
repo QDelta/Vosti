@@ -271,7 +271,9 @@ def load_text_weights(
             key = keys[role]
             if role == "gate_up_proj":
                 gate_key, up_key = key
-                value = torch.cat((raw[gate_key], raw[up_key]), dim=0).contiguous()
+                # Release each pair as we pack it. Keeping all 80 original
+                # pairs alongside the fused weights costs 70 GiB on Llama 70B.
+                value = torch.cat((raw.pop(gate_key), raw.pop(up_key)), dim=0).contiguous()
             else:
                 assert isinstance(key, str)
                 value = raw[key]

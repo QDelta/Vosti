@@ -171,6 +171,12 @@ def _constructor_kernel(
 
 
 @triton.jit
+def _broadcast_vector(x, out, width: tl.constexpr):
+    value = tl.load(x + tl.arange(0, 1))
+    tl.store(out + tl.arange(0, width), tl.broadcast_to(value, (width,)))
+
+
+@triton.jit
 def _reshape_kernel(
     x,
     out,
@@ -498,6 +504,7 @@ for _kernel_name in (
     "_reduce_kernel",
     "_dot_kernel",
     "_constructor_kernel",
+    "_broadcast_vector",
     "_reshape_kernel",
     "_reshape_1_2",
     "_reshape_2_1",
@@ -1001,6 +1008,22 @@ def _run_shape(requirement: dict, device: torch.device) -> None:
         if requirement["operation"] != "triton.broadcast_to":
             raise ValueError("non-broadcast shape op changed element count")
     operation = requirement["operation"]
+    if operation == "triton.broadcast_to" and input_shape == (1,) and len(output_shape) == 1:
+        width, = output_shape
+        if width != _block(width):
+            raise ValueError("vector broadcast requires a power-of-two output extent")
+        dtype = _dtype(requirement["inputs"][0], requirement)
+        if dtype != _dtype(requirement["output"], requirement):
+            raise ValueError("broadcast changed element type")
+        # A single arange lane is always zero. Change it between launches
+        # and prefill the destination with the opposite value to catch missed stores.
+        for value in (0, 1):
+            x = torch.full((1,), value, device=device, dtype=dtype)
+            out = torch.full(output_shape, 1 - value, device=device, dtype=dtype)
+            _broadcast_vector[(1,)](x, out, width=width)
+            if not _equal_bits(out, torch.broadcast_to(x, output_shape)):
+                raise AssertionError("vector broadcast logical mapping failed")
+        return
     if operation in {"triton.shape.unsqueeze", "triton.shape.squeeze"}:
         n = _numel(requirement["inputs"][0])
         dtype = _dtype(requirement["inputs"][0], requirement)

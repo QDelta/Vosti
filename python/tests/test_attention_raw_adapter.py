@@ -15,7 +15,7 @@ import sys
 
 import pytest
 
-from spec_test_support import page_constants_source
+from spec_test_support import attention_adapter_header, attention_relocation_caller
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "kernels"))
@@ -177,60 +177,8 @@ def test_raw_attention_batch_adapter(tmp_path, swa, case, head_dim=128, block_m=
     if case == "positive":
         # Nonvacuous caller: different pool sizes and physical page IDs, then
         # the original shared-cache specialization of the very same theorem.
-        template += (ROOT / "python/tests/fixtures/raw_attention_relocation_caller.rs").read_text().replace("__D__", str(head_dim))
-    header = f'''
-use vstd::prelude::*;
-#[path = "{ROOT / 'src/boundary/scalar.rs'}"] pub mod scalar_boundary;
-mod fixture_types {{
-    use vstd::prelude::*;
-    verus! {{
-        pub struct FloatParameterBits {{ pub bits: u64 }}
-        pub struct AttentionGeometryRepr {{
-            pub num_attention_heads: nat,
-            pub num_key_value_heads: nat,
-            pub head_dim: nat,
-        }}
-    }}
-    pub type Scalar = super::scalar_boundary::Scalar;
-    pub type BlockId = u64;
-    pub type Tensor1D = Seq<Scalar>;
-    pub type Tensor2D = Seq<Tensor1D>;
-    pub type Tensor3D = Seq<Tensor2D>;
-    pub type Tensor4D = Seq<Tensor3D>;
-    pub type KVCacheLayerRepr = Tensor3D;
-    pub type IntTensor2D = Seq<Seq<int>>;
-}}
-#[path = "{ROOT / 'src/proof/tensor/geometry.rs'}"] pub mod common;
-#[path = "{ROOT / 'src/proof/tensor/seq_flatten.rs'}"] pub mod seq_flatten;
-mod proof {{
-pub mod model {{ pub mod types {{ pub use crate::fixture_types::*; }} }}
-pub mod tensor {{
-pub mod types {{ pub use crate::fixture_types::*; }}
-pub use crate::common as geometry;
-pub use crate::seq_flatten as seq_flatten;
-
-    #[path = "{ROOT / 'src/proof/tensor/attention_projection.rs'}"] pub mod attention_projection;
-    #[path = "{ROOT / 'src/proof/tensor/paged.rs'}"] pub mod paged;
-    #[path = "{ROOT / 'src/proof/tensor/shape.rs'}"] pub mod shape;
-    #[path = "{ROOT / 'src/proof/tensor/layout.rs'}"] pub mod layout;
-
-}}
-}}
-mod boundary {{
-pub use crate::scalar_boundary as scalar;
- pub mod backend_certificates {{
-    #[path = "{ROOT / 'src/boundary/backend_certificates/support.rs'}"] pub mod support;
-}} }}
-
-mod model_config {{ pub use crate::fixture_types::*; }}
-mod types {{
-    pub use crate::fixture_types::*;
-    use vstd::prelude::*;
-    verus! {{ {page_constants_source()} }}
-}}
-
-fn main() {{}}
-'''
+        template += attention_relocation_caller(head_dim)
+    header = attention_adapter_header()
     path = tmp_path / "attention_adapter.rs"
     path.write_text(header + '\nmod generated { use vstd::prelude::*;\nverus! {\n'
                     + raw_body + '\n}\n' + template + '\n}\n')

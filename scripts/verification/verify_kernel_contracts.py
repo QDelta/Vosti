@@ -18,7 +18,7 @@ for path in (ROOT, ROOT / "python", ROOT / "kernels"):
 from scripts.deployment.common import qualify_proof_case
 from scripts.verification.kernel_qualification_inventory import selected_kernel_cases
 from scripts.verification.kernel_interface_registry import load_registry
-from scripts.verification.verify_attention_interfaces import check_or_write, render_qualified_cases
+from scripts.verification.verify_attention_interfaces import ATTENTION_WRAPPERS, check_or_write, render_qualified_cases
 import scripts.verification.verify_rectangular_interfaces as rectangular
 import scripts.verification.verify_mutation_interfaces as mutation
 from vosti_kernels.kernel_interfaces import (load_attention_interfaces, validate_attention_interface_case,
@@ -45,7 +45,7 @@ def verify(*, families=None, write=False):
             if installed_mutation is not None:
                 validate_mutation_interface_case(qualified.receipt, installed_mutation)
             mutations.append((contract, constants, contributors, qualified))
-        if contract["wrapper"] in {"paged_attention", "paged_attention_swa"}:
+        if contract["wrapper"] in ATTENTION_WRAPPERS:
             if installed is not None:
                 validate_attention_interface_case(qualified.receipt, installed)
             attention.append((contract, constants, contributors, qualified))

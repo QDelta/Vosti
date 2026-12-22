@@ -4,13 +4,13 @@
       "module": "matmul",
       "entrypoint": "matmul",
       "source": "matmul.py",
-      "source_sha256": "371a68a7e433d829b21b12706492ba52087c4885e528573b829dda951c6fe608"
+      "source_sha256": "fc01a98087a300daf4a8778767fe2d5e7e999e96df71fc6de6323a2ca23f0d4d"
     },
     "qkv_matmul_kernel": {
       "module": "qkv_matmul",
       "entrypoint": "qkv_matmul",
       "source": "qkv_matmul.py",
-      "source_sha256": "636b33e167524a3c7cbfd39bed52953ee8e7fda6eebab4945731e2feb49a61df"
+      "source_sha256": "a563a58232286d71d68ed7ec7d1b45bb1e1a45fcf3dcb5bad3add475c89eede9"
     },
     "embedding_kernel": {
       "module": "embedding",
@@ -54,12 +54,6 @@
       "source": "store_kv_cache.py",
       "source_sha256": "e98b4e04772bf49a5c18f90bdc71bae2ffebfc2a32c32186c94bcb82b24d0691"
     },
-    "fattn_varlen_paged_fwd_block_ptr_kernel": {
-      "module": "fattn_paged",
-      "entrypoint": "fattn_varlen_paged_fwd_block_ptr",
-      "source": "fattn_paged.py",
-      "source_sha256": "848b738bf01da25744e9ad8ce410a92a305c3a90fd97878ffeb5c761c817aff2"
-    },
     "scaled_embedding_kernel": {
       "module": "scaled_embedding",
       "entrypoint": "scaled_embedding",
@@ -82,7 +76,7 @@
       "module": "fattn_paged_swa",
       "entrypoint": "fattn_varlen_paged_swa",
       "source": "fattn_paged_swa.py",
-      "source_sha256": "b5a0f480a67caffac3d287f15bfc312634cc02c8fb187a601ec3363f8b2aa950"
+      "source_sha256": "811651ad71b9bd2c1e6d612d49431d0367dc912aba955ef62ddfc6ba669ac30b"
     },
     "add_kernel": {
       "module": "add",
@@ -107,6 +101,18 @@
       "entrypoint": "softcap",
       "source": "softcap.py",
       "source_sha256": "644c7837051d760d849912f1d0586b3ab70d234f636dc4ced51eba83d2c3c1df"
+    },
+    "split_attention": {
+      "module": "gqa_split",
+      "entrypoint": "launch",
+      "source": "gqa_split.py",
+      "source_sha256": "b01f8eea514f73de518013e25bce0b44fac2ef69fb995be4d81209983076d96e"
+    },
+    "merge_attention": {
+      "module": "gqa_merge",
+      "entrypoint": "launch",
+      "source": "gqa_merge.py",
+      "source_sha256": "482d8ad215c7f873f79fe9b1c5006d0f7800c80a0a6b5caa1a9ec26f529ec477"
     }
   },
   "runtime_support_sources": [
@@ -121,6 +127,10 @@
     {
       "source": "constants.py",
       "source_sha256": "d0d5294d20780ede3e2ca358b8350fdf01bbe3527834cd1074ed983d3656393b"
+    },
+    {
+      "source": "attention_inputs.py",
+      "source_sha256": "4b2f66081da03df523c740816a0fad34cd258d2fe5845ecfb989d189f256ed3d"
     }
   ]
 }

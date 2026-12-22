@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
+from .backend_evidence import same_record
+
 
 def detached(value: Any) -> Any:
     """Return a JSON-detached copy of profile data."""
@@ -159,20 +161,21 @@ def select_profile_by_config(
     if not isinstance(config, dict):
         raise ValueError(f"{family_label} runtime requires a config dictionary")
     actual = canonical(config)
+    # Family loaders normalize real-valued fields. The resolved profile must
+    # have the same JSON types as its deployment seal, including booleans.
+    expected_configs = [canonical(profile_config(profile)) for profile in profiles]
     matches = [
-        profile
-        for profile in profiles
-        if canonical(profile_config(profile)) == actual
+        profile for profile, expected in zip(profiles, expected_configs, strict=True)
+        if same_record(expected, actual)
     ]
     if len(matches) == 1:
         return detached(matches[0])
     names = [profile_name(profile) for profile in profiles]
-    expected_configs = [canonical(profile_config(profile)) for profile in profiles]
     differing_by_profile = [
         sorted(
             field
             for field in set(expected) | set(actual)
-            if expected.get(field) != actual.get(field)
+            if field not in expected or field not in actual or not same_record(expected[field], actual[field])
         )
         for expected in expected_configs
     ]

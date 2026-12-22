@@ -108,7 +108,7 @@ def loop_body_exit_facts(kernel, loop_var: str, assumptions: NeutralityAssumptio
 
 def kernel1_assumptions():
     return NeutralityAssumptions(
-        all_false_masks=frozenset({"attn_mask"}),
+        all_false_masks=frozenset({"row_has_any"}),
     )
 
 
@@ -270,7 +270,7 @@ def test_kernel1_neutrality_uses_only_mask_oracle():
         accumulators=["acc", "logsum", "scores_max"],
         assumptions=kernel1_assumptions(),
     )
-    assert report.used_assumptions == {"all_false_mask(attn_mask)"}
+    assert report.used_assumptions == {"all_false_mask(row_has_any)"}
 
 
 def test_kernel1_proves_selected_row_neutrality():
@@ -280,7 +280,7 @@ def test_kernel1_proves_selected_row_neutrality():
     report = check_iteration_row_neutral(
         list(loop.body),
         accumulators=["acc", "logsum", "scores_max"],
-        mask_name="attn_mask",
+        mask_name="row_has_any",
         assumptions=kernel1_assumptions(),
     )
     assert report.proved, report.row_separation_failures
@@ -579,7 +579,7 @@ def test_attention_neutrality_rejects_removed_state_guard():
             list(loop.body),
             accumulators=["acc", "logsum", "scores_max"],
             assumptions=NeutralityAssumptions(
-                all_false_masks=frozenset({"attn_mask"})
+                all_false_masks=frozenset({"row_has_any"})
             ),
         )
         assert not report.proved

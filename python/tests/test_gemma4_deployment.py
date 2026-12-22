@@ -9,14 +9,14 @@ class Gemma4DeploymentSchemaTests(DeploymentContractCases, unittest.TestCase):
     deployment = deployment
     runtime = runtime
     profile_name = "gemma-4-31b-it-text"
-    expected_launch_count = 23
+    expected_launch_count = 24
 
 
 class Gemma4UnifiedDeploymentSchemaTests(DeploymentContractCases, unittest.TestCase):
     deployment = deployment
     runtime = runtime
     profile_name = "gemma-4-12b-it-text"
-    expected_launch_count = 23
+    expected_launch_count = 24
 
 
 if __name__ == "__main__":

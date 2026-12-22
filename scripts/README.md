@@ -18,6 +18,11 @@ command catalog, preparation, launch, and regeneration procedures.
 | `common/` | Shared tokenization, model discovery, process/GPU monitoring, telemetry, and timing |
 | [effort/](effort/README.md) | Source classification, dependency extraction, and accounting |
 
+For attention, start with the [launch and proof map](../docs/kernel-contracts.md#attention).
+The Rust templates live under `verification/templates/attention/`. Edit the
+templates and regenerate the catalog through `verify_kernel_contracts.py`.
+The generated Rust and JSON receipts are checked together.
+
 Kernel analysis and tuning live in [`kernels/`](../kernels/README.md).
 Tuning produces measurements; a selected configuration must still pass
 verification and deployment checks.

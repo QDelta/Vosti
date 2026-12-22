@@ -80,6 +80,7 @@ pub proof fn lemma_canonical_row_shape(
     q: crate::proof::tensor::types::Tensor1D, k: Tensor2D, v: Tensor2D,
     h: nat, hkv: nat, scale: Scalar, window: nat, fill: Scalar,
 )
+    requires h > 0, hkv > 0, __BINDING_REQUIREMENT__
     ensures canonical_row_output(q, k, v, h, hkv, scale, window, fill).len() == h * __D__,
 {
     reveal(canonical_row_output);
@@ -102,7 +103,7 @@ pub proof fn checked_canonical_selected_projection(
         common::blocks_needed_for(kl) <= u64::MAX,
         0 <= j < q.len() <= kl,
         h > 0, hkv > 0, hkv <= h, h % hkv == 0,
-        __WINDOW_REQUIREMENT__
+        __BINDING_REQUIREMENT__
         selected_runtime_assumptions(
             adapter_side(q, k, v, seq![row], seq![0int, q.len() as int], seq![0int, kl as int],
                 q.len(), h, hkv, scale, window, fill),

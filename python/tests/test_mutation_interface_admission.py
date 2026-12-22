@@ -30,6 +30,16 @@ def test_every_deployed_scatter_geometry_is_admitted(cases):
         validate_mutation_interface_case(case, manifest)
 
 
+def test_kv_store_requires_the_certified_cache_width(cases):
+    manifest = load_mutation_interface()
+    case = cases[0]
+    item = next(entry for entry in manifest["interfaces"]
+                if entry["geometry"]["KVD"] == case["specialization"]["KVD"])
+    item["geometry"]["KVD"] *= 2
+    with pytest.raises(ValueError, match="geometry branch"):
+        validate_mutation_interface_case(case, manifest)
+
+
 @pytest.mark.parametrize("change", ["effect_digest", "batch_digest", "kind", "specialization", "source"])
 def test_wrong_qualification_is_rejected(cases, change):
     case = deepcopy(cases[0])

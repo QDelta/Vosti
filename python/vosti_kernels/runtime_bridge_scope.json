@@ -197,7 +197,7 @@
         {
           "path": "python/vosti_kernels/model_families/llama3/loader.py",
           "name": "vosti_kernels::llama3_checkpoint_loader",
-          "digest": "ff582023ee33b6435221c4df2c3296258bda5bd1054469009c6373b9437ec645"
+          "digest": "fc423f750a9273865b0f49c21394f23eea2ea8f576eca7b30d81477c083d764b"
         }
       ]
     },
@@ -232,7 +232,7 @@
         {
           "path": "python/vosti_kernels/kernel_modules.py",
           "name": "vosti_kernels::kernel_module_attestation",
-          "digest": "eb4290894d25176c412ec54cbf2a09e6a5734af3c06371b4dee98b27106ab0fd"
+          "digest": "ec5975a01bbbefd84f48e6b14de151d54f38afb846ac9e4fe639cbeae0555c7e"
         },
         {
           "path": "python/vosti_kernels/static_runtime.py",
@@ -312,12 +312,22 @@
         {
           "path": "python/vosti_kernels/model_families/gemma3/runtime.py",
           "name": "vosti_kernels::gemma3_runtime_capability",
-          "digest": "3ce404183827b29216be4f8195b93e6d76ace8c21687c9b17d71267a20bd877e"
+          "digest": "1d416bfb72b8629cf6471750ad504a74214a57d116e6c10e97d7c6295d7562fb"
         },
         {
           "path": "python/vosti_kernels/model_families/gemma3/profile.py",
           "name": "vosti_kernels::gemma3_profile_registry",
-          "digest": "ac5ea55a55258c3a9b24541ae6b75b8b6c1aba42d62d2c404aab015306d8f205"
+          "digest": "8e4cba724817c37c4902b843c0bfff4ce4c42dd06763e3e9bd56c458156f4713"
+        },
+        {
+          "path": "python/vosti_kernels/model_families/gemma4/runtime.py",
+          "name": "vosti_kernels::gemma4_runtime_capability",
+          "digest": "82f49af12bb65d7748a2cf170d46c71d35ff7c81bae6f28ae2739953a1e8bffb"
+        },
+        {
+          "path": "python/vosti_kernels/model_families/gemma4/profile.py",
+          "name": "vosti_kernels::gemma4_launch_inventory",
+          "digest": "f89ce4bcfda068882b7e84b50ca4a9cce7cd497f699a9322f40aa195a3dbcf59"
         }
       ]
     },

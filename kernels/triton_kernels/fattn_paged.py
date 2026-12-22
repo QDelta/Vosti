@@ -2,6 +2,7 @@ import torch
 import triton
 import triton.language as tl
 
+from triton_kernels.attention_inputs import prepare_inputs
 from triton_kernels.runtime_contracts import require_dense_launch_tensors
 from triton_kernels.constants import PAGE_SIZE
 
@@ -14,13 +15,14 @@ CONFIGS = (
     {"BLOCK_M": 16, "BLOCK_N": 128, "num_warps": 4, "num_stages": 2},
     {"BLOCK_M": 32, "BLOCK_N": 128, "num_warps": 4, "num_stages": 2},
     {"BLOCK_M": 64, "BLOCK_N": 128, "num_warps": 4, "num_stages": 2},
+    {"BLOCK_M": 32, "BLOCK_N": 64, "num_warps": 4, "num_stages": 3},
 )
 
 # Offline performance policy over verified candidates.  Unknown head
 # dimensions use CONFIGS[0], the required fallback.
 DEFAULT_CONFIG_INDEX = 0
 CONFIG_INDEX_BY_HEAD_DIM = {
-    128: 1,
+    128: 7,
     256: 1,
 }
 
@@ -221,9 +223,9 @@ def fattn_varlen_paged_fwd_block_ptr_kernel(
         attn_mask &= k_indices[None, :] <= (q_indices[:, None] + q_shift)
         # Make an all-false query row an explicit state no-op.  Relying on
         # algebraic cancellation is not IEEE-safe: 0*NaN and inf-inf can make
-        # a causally invisible tile change the online-softmax state. Triton
-        # promotes the bool max-reduction to int32.
-        row_has_any = tl.max(attn_mask, axis=1) > 0
+        # a causally invisible tile change the online-softmax state. Its
+        # first key is visible exactly when the row can see any key in the tile.
+        row_has_any = q_mask & (k_tile_start < k_len) & (k_tile_start <= q_indices + q_shift)
 
         scores = qk * scale_log2
         masked_scores = tl.where(attn_mask, scores, float("-inf"))
@@ -280,128 +282,6 @@ def fattn_varlen_paged_fwd_block_ptr_kernel(
 
 
 # @kernel-bridge-begin fattn_paged::physical_launch_adapter
-def _maybe_contiguous_last_dim(x: torch.Tensor) -> torch.Tensor:
-    return x.contiguous() if x.stride(-1) != 1 else x
-
-
-def _prepare_inputs(
-    q: torch.Tensor,
-    k_cache: torch.Tensor,
-    v_cache: torch.Tensor,
-    cu_seqlens_q: torch.Tensor,
-    cu_seqlens_k: torch.Tensor,
-    max_seqlen_q: int,
-    max_seqlen_k: int,
-    dropout_p: float,
-    softmax_scale: float | None,
-    softcap: float,
-    alibi_slopes: torch.Tensor | None,
-    block_table: torch.Tensor | None,
-    value_checks: bool = True,
-) -> tuple[
-    torch.Tensor,
-    torch.Tensor,
-    torch.Tensor,
-    torch.Tensor,
-    torch.Tensor,
-    torch.Tensor,
-    int,
-    int,
-    int,
-    int,
-    int,
-    float,
-]:
-    if block_table is None:
-        raise ValueError("block_table is required")
-    if dropout_p != 0.0:
-        raise NotImplementedError("dropout is not supported")
-    if softcap != 0.0:
-        raise NotImplementedError("softcap is not supported")
-    if alibi_slopes is not None:
-        raise NotImplementedError("alibi slopes are not supported")
-
-    if q.ndim != 3:
-        raise ValueError("q must have shape [total_q, nheads, headdim]")
-    if k_cache.ndim != 4 or v_cache.ndim != 4:
-        raise ValueError(
-            "k_cache and v_cache must have shape [num_blocks, page_block_size, nheads_k, headdim]"
-        )
-    if cu_seqlens_q.ndim != 1 or cu_seqlens_k.ndim != 1:
-        raise ValueError("cu_seqlens_q and cu_seqlens_k must be rank-1")
-    if block_table.ndim != 2:
-        raise ValueError(
-            "block_table must have shape [batch_size, max_num_blocks_per_seq]"
-        )
-    if not (q.is_cuda and k_cache.is_cuda and v_cache.is_cuda):
-        raise ValueError("q, k_cache, and v_cache must be CUDA tensors")
-
-    total_q, H, D = q.shape
-    _, page_block_size, Hkv, Dk = k_cache.shape
-    _, _, Hkv_v, Dv = v_cache.shape
-    if q.dtype != k_cache.dtype or q.dtype != v_cache.dtype:
-        raise ValueError("q, k_cache, and v_cache must have the same dtype")
-    if D != Dk or D != Dv:
-        raise ValueError("q, k_cache, and v_cache must share the same headdim")
-    if Hkv != Hkv_v:
-        raise ValueError("k_cache and v_cache must have the same number of KV heads")
-    if H % Hkv != 0:
-        raise ValueError(
-            "the number of query heads must be divisible by the number of KV heads"
-        )
-
-    q = _maybe_contiguous_last_dim(q)
-    k_cache = _maybe_contiguous_last_dim(k_cache)
-    v_cache = _maybe_contiguous_last_dim(v_cache)
-    cu_seqlens_q = cu_seqlens_q.to(device=q.device, dtype=torch.int32).contiguous()
-    cu_seqlens_k = cu_seqlens_k.to(device=q.device, dtype=torch.int32).contiguous()
-    block_table = block_table.to(device=q.device, dtype=torch.int32).contiguous()
-
-    if cu_seqlens_q.numel() != cu_seqlens_k.numel():
-        raise ValueError("cu_seqlens_q and cu_seqlens_k must have the same length")
-    if cu_seqlens_q.numel() < 2:
-        raise ValueError("empty batch")
-    B = cu_seqlens_q.numel() - 1
-    if block_table.shape[0] != B:
-        raise ValueError("block_table batch dimension must match cu_seqlens")
-
-    if value_checks:
-        # These reads synchronize CUDA with the host.  The verified engine
-        # disables them only after proving the endpoints and per-row maxima
-        # through paged_attention_launch_ready; unverified callers retain the
-        # checked default.
-        if int(cu_seqlens_q[0].item()) != 0 or int(cu_seqlens_k[0].item()) != 0:
-            raise ValueError("cu_seqlens must start at 0")
-        if int(cu_seqlens_q[-1].item()) != total_q:
-            raise ValueError("cu_seqlens_q[-1] must equal q.shape[0]")
-        q_lens = cu_seqlens_q[1:] - cu_seqlens_q[:-1]
-        k_lens = cu_seqlens_k[1:] - cu_seqlens_k[:-1]
-        if int(q_lens.max().item()) > max_seqlen_q:
-            raise ValueError("max_seqlen_q is smaller than the longest query sequence")
-        if int(k_lens.max().item()) > max_seqlen_k:
-            raise ValueError("max_seqlen_k is smaller than the longest KV sequence")
-    if max_seqlen_k > block_table.shape[1] * page_block_size:
-        raise ValueError("block_table does not cover max_seqlen_k")
-
-    if softmax_scale is None:
-        softmax_scale = D ** (-0.5)
-
-    return (
-        q,
-        k_cache,
-        v_cache,
-        cu_seqlens_q,
-        cu_seqlens_k,
-        block_table,
-        B,
-        H,
-        Hkv,
-        D,
-        total_q,
-        softmax_scale,
-    )
-
-
 def _run_kernel(
     q: torch.Tensor,
     k_cache: torch.Tensor,
@@ -421,34 +301,21 @@ def _run_kernel(
     launch_config: dict | None = None,
 ):
     del deterministic
-    (
-        q,
-        k_cache,
-        v_cache,
-        cu_seqlens_q,
-        cu_seqlens_k,
-        block_table,
-        B,
-        H,
-        Hkv,
-        D,
-        total_q,
-        softmax_scale,
-    ) = _prepare_inputs(
-        q,
-        k_cache,
-        v_cache,
-        cu_seqlens_q,
-        cu_seqlens_k,
-        max_seqlen_q,
-        max_seqlen_k,
-        dropout_p,
-        softmax_scale,
-        softcap,
-        alibi_slopes,
-        block_table,
-        value_checks=value_checks,
+    if dropout_p != 0.0:
+        raise NotImplementedError("dropout is not supported")
+    if softcap != 0.0:
+        raise NotImplementedError("softcap is not supported")
+    if alibi_slopes is not None:
+        raise NotImplementedError("alibi slopes are not supported")
+    q, k_cache, v_cache, cu_seqlens_q, cu_seqlens_k, block_table = prepare_inputs(
+        q, k_cache, v_cache, cu_seqlens_q, cu_seqlens_k,
+        max_seqlen_q, max_seqlen_k, block_table,
+        value_checks=value_checks, allow_empty_rows=True,
     )
+    total_q, H, D = q.shape
+    B, Hkv = block_table.shape[0], k_cache.shape[2]
+    if softmax_scale is None:
+        softmax_scale = D ** -0.5
 
     # Both writable tensors are fresh, distinct, and row-major.  The logical
     # disjointness certificate therefore describes distinct physical cells.
@@ -473,12 +340,11 @@ def _run_kernel(
     if launch_config is None:
         raise ValueError("paged attention requires a sealed launch config")
     cfg = launch_config
-    if (
-        cfg["D_HEAD"] != D
-        or PAGE_SIZE != k_cache.shape[1]
-    ):
+    if cfg["D_HEAD"] != D or cfg["BLOCK_N"] <= 0 or PAGE_SIZE % cfg["BLOCK_N"]:
         raise ValueError("paged attention inputs differ from the sealed config")
     grid = (B, H, triton.cdiv(max_seqlen_q, cfg["BLOCK_M"]))
+    if H > 65535 or grid[2] > 65535:
+        raise ValueError("paged attention exceeds CUDA grid dimensions")
 
     LOG2_E = 1.4426950408889634
     softmax_scale *= LOG2_E

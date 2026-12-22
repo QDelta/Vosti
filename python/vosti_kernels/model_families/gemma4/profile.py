@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from ...dense_launch_plan import launch_identity, validate_launch_inventory, validate_dense_launch
+from ...dense_launch_plan import attention_stage_keys, launch_identity, validate_launch_inventory, validate_dense_launch
 from ...model_profile import (canonical, detached, load_scope, scope_sha256 as _digest,
     select_profile_by_config, select_profile_by_name, validate_kernel_catalog)
 from .loader import config_from_runtime_dict, FULL_ATTENTION, SLIDING_ATTENTION
@@ -18,11 +18,6 @@ def validate_launch(launch: dict) -> None:
     wrapper = launch.get("wrapper")
     if wrapper == "scaled_embed":
         validate_dense_launch({**launch, "wrapper": "embed"})
-    elif wrapper == "paged_attention_swa":
-        key = launch.get("key", {})
-        if set(key) != {"head_dim", "window_size"} or type(key["window_size"]) is not int or key["window_size"] <= 0:
-            raise ValueError("SWA launch requires static head dimension and window")
-        validate_dense_launch({**launch, "wrapper": "paged_attention", "key": {"head_dim": key["head_dim"]}})
     elif wrapper in {"residual_add", "gelu_tanh_mul", "scale", "softcap"}:
         key, config = launch.get("key"), launch.get("config")
         if not isinstance(key, dict) or set(key) != {"width"} or not isinstance(config, dict) or set(config) != {
@@ -41,6 +36,7 @@ def model_config(profile: dict) -> dict:
     return detached(config_from_runtime_dict(model).as_runtime_dict())
 
 
+# @kernel-bridge-begin vosti_kernels::gemma4_launch_inventory
 def launch_inventory(profile: dict) -> list[dict]:
     """No runtime dimensions or tile choices; repeated static sites share keys."""
     config = config_from_runtime_dict(model_config(profile))
@@ -73,7 +69,8 @@ def launch_inventory(profile: dict) -> list[dict]:
         for role in ("store_k", "store_v"):
             add("store_kv_cache", f"{prefix}.{role}", {"kvd": geometry.kv_width})
         if kind == FULL_ATTENTION:
-            add("paged_attention", "full_attention", {"head_dim": geometry.head_dim})
+            for wrapper, key in attention_stage_keys(geometry.query_heads, geometry.kv_heads, geometry.head_dim):
+                add(wrapper, wrapper, key)
         else:
             add("paged_attention_swa", "sliding_attention",
                 {"head_dim": geometry.head_dim, "window_size": config.sliding_window})
@@ -87,6 +84,7 @@ def launch_inventory(profile: dict) -> list[dict]:
     if config.final_logit_softcapping is not None:
         add("softcap", "final_logits_softcap", {"width": config.vocab_size})
     return entries
+# @kernel-bridge-end vosti_kernels::gemma4_launch_inventory
 
 
 def scope() -> dict:

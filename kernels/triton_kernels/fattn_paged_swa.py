@@ -2,12 +2,16 @@ import torch
 import triton
 import triton.language as tl
 
-from triton_kernels.fattn_paged import CONFIGS, PAGE_SIZE, _prepare_inputs
+from triton_kernels.attention_inputs import prepare_inputs
+from triton_kernels.constants import PAGE_SIZE
 from triton_kernels.runtime_contracts import require_dense_launch_tensors
 
 
-# Sliding attention shares the tile catalog, not the full-attention tuning
-# policy: its bounded key traversal has a different performance tradeoff.
+# The bounded traversal favors a narrower query tile during decode.
+CONFIGS = (
+    {"BLOCK_M": 16, "BLOCK_N": 64, "num_warps": 2, "num_stages": 2},
+    {"BLOCK_M": 16, "BLOCK_N": 64, "num_warps": 4, "num_stages": 3},
+)
 DEFAULT_CONFIG_INDEX = 0
 CONFIG_INDEX_BY_HEAD_DIM = {256: 1}
 
@@ -196,7 +200,6 @@ def fattn_varlen_paged_swa_kernel(
     ):
         k_tile_start = ki * BLOCK_N
         k_indices = k_tile_start + tl.arange(0, BLOCK_N)
-        k_mask = k_indices < k_len
 
         page_slot = k_tile_start // PAGE_BLOCK_SIZE
         page_offset = k_tile_start % PAGE_BLOCK_SIZE
@@ -222,14 +225,13 @@ def fattn_varlen_paged_swa_kernel(
         )
         qk = tl.dot(q_block, tl.trans(k_block))
 
-        attn_mask = q_mask[:, None] & k_mask[None, :]
-        attn_mask &= k_indices[None, :] <= (
-            q_indices[:, None] + q_shift
-        )
-        attn_mask &= k_indices[None, :] > (
-            q_indices[:, None] + q_shift - window_size
-        )
-        row_has_any = tl.max(attn_mask, axis=1) > 0
+        # A valid query ends before k_len. A tile intersects its window
+        # exactly when its first key is causal and its last is in range.
+        q_pos = q_indices + q_shift
+        attn_mask = q_mask[:, None] & (k_indices[None, :] <= q_pos[:, None])
+        attn_mask &= k_indices[None, :] > q_pos[:, None] - window_size
+        row_has_any = (q_mask & (k_tile_start <= q_pos)
+                       & (k_tile_start + BLOCK_N > q_pos - window_size + 1))
 
         scores = qk * scale_log2
         masked_scores = tl.where(attn_mask, scores, float("-inf"))
@@ -310,40 +312,22 @@ def fattn_varlen_paged_swa(
     value_checks: bool = True,
     launch_config: dict,
 ) -> torch.Tensor:
-    if window_size <= 0:
-        raise ValueError("sliding-window attention requires a positive window")
-    (
-        q,
-        k_cache,
-        v_cache,
-        cu_seqlens_q,
-        cu_seqlens_k,
-        block_table,
-        batch_size,
-        num_heads,
-        num_kv_heads,
-        head_dim,
-        total_q,
-        resolved_scale,
-    ) = _prepare_inputs(
-        q,
-        k_cache,
-        v_cache,
-        cu_seqlens_q,
-        cu_seqlens_k,
-        max_seqlen_q,
-        max_seqlen_k,
-        0.0,
-        softmax_scale,
-        0.0,
-        None,
-        block_table,
-        value_checks=value_checks,
+    if type(window_size) is not int or not 0 < window_size < 2**31:
+        raise ValueError("sliding-window attention requires a positive int32 window")
+    q, k_cache, v_cache, cu_seqlens_q, cu_seqlens_k, block_table = prepare_inputs(
+        q, k_cache, v_cache, cu_seqlens_q, cu_seqlens_k,
+        max_seqlen_q, max_seqlen_k, block_table, value_checks=value_checks,
     )
+    total_q, num_heads, head_dim = q.shape
+    num_kv_heads = k_cache.shape[2]
     if launch_config["D_HEAD"] != head_dim:
         raise ValueError("attention head dimension differs from launch metadata")
-    if PAGE_SIZE != k_cache.shape[1]:
-        raise ValueError("attention page size differs from launch metadata")
+    if launch_config["BLOCK_N"] <= 0 or PAGE_SIZE % launch_config["BLOCK_N"]:
+        raise ValueError("sliding-attention tile must divide a cache page")
+    tiles = triton.cdiv(max_seqlen_q, launch_config["BLOCK_M"])
+    if num_heads > 65535 or not 0 < tiles <= 65535:
+        raise ValueError("sliding attention exceeds CUDA grid dimensions")
+    grid = (block_table.shape[0], num_heads, tiles)
 
     output = torch.empty_like(q, memory_format=torch.contiguous_format)
     softmax_lse = torch.empty(
@@ -360,15 +344,7 @@ def fattn_varlen_paged_swa(
         },
         writable={"o": output, "lse": softmax_lse},
     )
-    if total_q == 0 or max_seqlen_q == 0:
-        return output
-
-    grid = (
-        batch_size,
-        num_heads,
-        triton.cdiv(max_seqlen_q, launch_config["BLOCK_M"]),
-    )
-    scale_log2 = resolved_scale * 1.4426950408889634
+    scale_log2 = softmax_scale * 1.4426950408889634
     fattn_varlen_paged_swa_kernel[grid](
         q,
         k_cache,

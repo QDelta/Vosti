@@ -371,7 +371,7 @@ class Qwen3DeploymentTests(unittest.TestCase):
             launch = runtime.static_launch_config(
                 "linear", {"n": 1024, "k": 1024}
             )
-            self.assertEqual(launch["BLOCK_M"], 16)
+            self.assertEqual(launch["BLOCK_M"], 64)
             with self.assertRaises(TypeError):
                 launch["BLOCK_M"] = 32
 

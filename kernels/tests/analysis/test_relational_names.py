@@ -39,4 +39,4 @@ def test_selected_region_goal_survives_kernel_tensor_state_and_tile_renaming(fil
     assert report.external_obligations == ("finite(loaded_values)@masked-backward-dependency",)
     fold = next(item for item in report.alignments[0].loop_alignments if item.iterator == "fold_step")
     assert fold.range_difference_neutrality.proved
-    assert fold.range_difference_neutrality.identity.fact.variable == "visible_positions"
+    assert fold.range_difference_neutrality.identity.fact.variable == "has_contribution"

@@ -24,6 +24,7 @@ from typing import Any
 import torch
 
 from ... import rotary as ROTARY
+from ...kernels import launch_full_attention
 from ...static_runtime import StaticPrimitiveRuntime, QualifiedPrimitiveRuntime, load_family_runtime
 from ... import primitive_runtime as PRIMITIVE_RUNTIME
 from .loader import (
@@ -255,18 +256,11 @@ class Runtime(StaticPrimitiveRuntime):
                 **common,
             )
         if attention_kind == FULL_ATTENTION:
-            return self._modules[
-                "fattn_paged"
-            ].fattn_varlen_paged_fwd_block_ptr(
-                q,
-                k_cache,
-                v_cache,
-                step.cu_seqlens_q,
-                step.cu_seqlens_k,
-                step.max_seqlen_q,
-                step.max_seqlen_k,
-                launch_config=self._config_for("full_attention"),
-                **common,
+            return launch_full_attention(
+                self, self.verified_for(q), q, k_cache, v_cache,
+                step.cu_seqlens_q, step.cu_seqlens_k, step.max_seqlen_q, step.max_seqlen_k,
+                heads=self._config["num_attention_heads"], kv_heads=self._config["num_key_value_heads"],
+                head_dim=self._config["head_dim"], **common,
             )
         raise ValueError("Gemma 3 attention received an unsupported kind")
 

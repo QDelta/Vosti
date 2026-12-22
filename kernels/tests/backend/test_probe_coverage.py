@@ -304,3 +304,29 @@ def test_candidate_runner_executes_every_sealed_dtype_and_launch_meta(
             ],
         }
     ]
+
+
+def test_vector_broadcast_checks_every_lane(monkeypatch) -> None:
+    requirement = next(
+        item for item in _requirements(
+            "gqa_merge.py", "merge_attention",
+            {"D_HEAD": 128, "SPLITS": 4, "BLOCK": 1},
+        ) if item["operation"] == "triton.broadcast_to" and item["output"]["shape"] == ["4"]
+    )
+    observed = []
+
+    def broadcast(x, out, *, width):
+        assert width == 4
+        observed.append(x.item())
+        out.copy_(x.expand(width))
+
+    monkeypatch.setattr(probes, "_broadcast_vector", {(1,): broadcast})
+    probes._run_shape(requirement, probes.torch.device("cpu"))
+    assert observed == [0, 1]
+
+    def missing_last_lane(x, out, *, width):
+        out[:-1].copy_(x.expand(width - 1))
+
+    monkeypatch.setattr(probes, "_broadcast_vector", {(1,): missing_last_lane})
+    with pytest.raises(AssertionError, match="vector broadcast logical mapping failed"):
+        probes._run_shape(requirement, probes.torch.device("cpu"))

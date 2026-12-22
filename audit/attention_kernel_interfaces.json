@@ -1,383 +1,16 @@
 {
-  "generated_body_sha256": "f9cc8eb050e2ff8f7b7f0ce31a629ea77f3d3a4c7264e6d8b30780b5572cbbba",
+  "generated_body_sha256": "61d660db240ff68e2231d193b6814e0203b7a92be934dd496392c19be3ef0adb",
   "interfaces": [
     {
-      "checked_adapter_sha256": "2f92d1defb1a45c0096a1119da81fcc17020af8679a95f59a6cdaab4e2379c4c",
-      "head_dim": 128,
-      "raw": {
-        "generated_body_sha256": "085b6bf17cb3c0e995cbc7954835ae1c5613135020a3fb7bed32da9127cd7c77",
-        "implementations": [
-          {
-            "execute_name": "raw_execute",
-            "execution_identity": "16f712c36f0fe1154046ff43794c364de0a7d6667051f6a1a4c0b40ebb5f2814",
-            "generated_body_sha256": "138581000558c5678c4ce5023072d69f8880866016713d50312587ad5b0edb7c",
-            "kind": "shared_execution",
-            "output_parameters": [
-              "o",
-              "lse"
-            ],
-            "schema_version": 1,
-            "side_type": "RawSide",
-            "standalone_contracts": [
-              {
-                "analyzer_conditions": [],
-                "certificate_name": "raw_batch_invariance_certificate",
-                "execute_name": "raw_execute",
-                "generated_body_sha256": "b3bc75d88d93287b92aa2f92b08a0760ea959dd838908c30b7b33b423bcebd17",
-                "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-                "output_functions": [
-                  "raw_o_after",
-                  "raw_lse_after"
-                ],
-                "output_parameters": [
-                  "o",
-                  "lse"
-                ],
-                "post_name": "raw_batch_invariance_raw_post",
-                "pre_name": "raw_batch_invariance_raw_pre",
-                "raw_contract_digest": "6b16b3349c2994f822a6bbea6466e3c6256f977f1696e9c5df564e5545f40c5f",
-                "schema_version": 3,
-                "singleton_name": "raw_batch_invariance_raw_singletons",
-                "symbol_prefix": "raw_batch_invariance"
-              },
-              {
-                "analyzer_conditions": [
-                  {
-                    "kind": "used_assumption",
-                    "label": "finite(v_block)@masked-backward-dependency",
-                    "predicate_name": "raw_selected_row_prefix_equivalence_used_assumption_0"
-                  },
-                  {
-                    "kind": "external_obligation",
-                    "label": "finite(v_block)@masked-backward-dependency",
-                    "predicate_name": "raw_selected_row_prefix_equivalence_external_obligation_0"
-                  }
-                ],
-                "certificate_name": "raw_selected_row_prefix_equivalence_certificate",
-                "execute_name": "raw_execute",
-                "generated_body_sha256": "fc01f0a6d11ac413ad7cc2311ffdd154059924cbc2fe2452d315a8950aef7b08",
-                "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-                "output_functions": [
-                  "raw_o_after"
-                ],
-                "output_parameters": [
-                  "o"
-                ],
-                "post_name": "raw_selected_row_prefix_equivalence_raw_post",
-                "pre_name": "raw_selected_row_prefix_equivalence_raw_pre",
-                "raw_contract_digest": "2a449541916c9891f4f4b656f16cee8ec6f287e7f12024f01afbb977aacc676c",
-                "schema_version": 3,
-                "singleton_name": "raw_selected_row_prefix_equivalence_raw_singletons",
-                "symbol_prefix": "raw_selected_row_prefix_equivalence"
-              }
-            ]
-          },
-          {
-            "execute_name": "raw_execute",
-            "execution_identity": "7f9cb484941464027bf753b67f010f24a5ecc361ceb6dbbe90ceba1fe1a1f148",
-            "generated_body_sha256": "574adad6d4d2b03fd8794de98c257299213cff70c46cadd0ef8a2ba31c2141a8",
-            "kind": "shared_execution",
-            "output_parameters": [
-              "o",
-              "lse"
-            ],
-            "schema_version": 1,
-            "side_type": "RawSide",
-            "standalone_contracts": [
-              {
-                "analyzer_conditions": [],
-                "certificate_name": "raw_batch_invariance_certificate",
-                "execute_name": "raw_execute",
-                "generated_body_sha256": "e26fd281db8e1a2f17861f6117fe0e4292bece73a2d1a5ce133fd2d1f20a4f70",
-                "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-                "output_functions": [
-                  "raw_o_after",
-                  "raw_lse_after"
-                ],
-                "output_parameters": [
-                  "o",
-                  "lse"
-                ],
-                "post_name": "raw_batch_invariance_raw_post",
-                "pre_name": "raw_batch_invariance_raw_pre",
-                "raw_contract_digest": "98f5f7b7a2f5553ffc93cfe8ad7c2a8a2113905494ee7d1a5b365a287690f595",
-                "schema_version": 3,
-                "singleton_name": "raw_batch_invariance_raw_singletons",
-                "symbol_prefix": "raw_batch_invariance"
-              },
-              {
-                "analyzer_conditions": [
-                  {
-                    "kind": "used_assumption",
-                    "label": "finite(v_block)@masked-backward-dependency",
-                    "predicate_name": "raw_selected_row_prefix_equivalence_used_assumption_0"
-                  },
-                  {
-                    "kind": "external_obligation",
-                    "label": "finite(v_block)@masked-backward-dependency",
-                    "predicate_name": "raw_selected_row_prefix_equivalence_external_obligation_0"
-                  }
-                ],
-                "certificate_name": "raw_selected_row_prefix_equivalence_certificate",
-                "execute_name": "raw_execute",
-                "generated_body_sha256": "d14e4d74f82114725af7269a1094e71798e509294105e453d8b0a3a7677209ab",
-                "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-                "output_functions": [
-                  "raw_o_after"
-                ],
-                "output_parameters": [
-                  "o"
-                ],
-                "post_name": "raw_selected_row_prefix_equivalence_raw_post",
-                "pre_name": "raw_selected_row_prefix_equivalence_raw_pre",
-                "raw_contract_digest": "cd79c847248756feec9edce1bf2b80bfa35abf49ff3f7e9f4e47f541269fb54f",
-                "schema_version": 3,
-                "singleton_name": "raw_selected_row_prefix_equivalence_raw_singletons",
-                "symbol_prefix": "raw_selected_row_prefix_equivalence"
-              }
-            ]
-          },
-          {
-            "execute_name": "raw_execute",
-            "execution_identity": "aa59e4bff69abd3c3fe2308a9eb60f12351e7838143149bec73375838f08b0ad",
-            "generated_body_sha256": "c77dbca22c99975e0b260ca51732aef5a284c251c0c0bf3e4716ac2d753b8ea5",
-            "kind": "shared_execution",
-            "output_parameters": [
-              "o",
-              "lse"
-            ],
-            "schema_version": 1,
-            "side_type": "RawSide",
-            "standalone_contracts": [
-              {
-                "analyzer_conditions": [],
-                "certificate_name": "raw_batch_invariance_certificate",
-                "execute_name": "raw_execute",
-                "generated_body_sha256": "3670e51395994d889cbde5da520a9801b3d17f39ff344a24835095cf6bd96e9e",
-                "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-                "output_functions": [
-                  "raw_o_after",
-                  "raw_lse_after"
-                ],
-                "output_parameters": [
-                  "o",
-                  "lse"
-                ],
-                "post_name": "raw_batch_invariance_raw_post",
-                "pre_name": "raw_batch_invariance_raw_pre",
-                "raw_contract_digest": "516d0f803feac2ad13b5ba432cc037150bccb22a640f3b3570fafb9ba161f4c1",
-                "schema_version": 3,
-                "singleton_name": "raw_batch_invariance_raw_singletons",
-                "symbol_prefix": "raw_batch_invariance"
-              },
-              {
-                "analyzer_conditions": [
-                  {
-                    "kind": "used_assumption",
-                    "label": "finite(v_block)@masked-backward-dependency",
-                    "predicate_name": "raw_selected_row_prefix_equivalence_used_assumption_0"
-                  },
-                  {
-                    "kind": "external_obligation",
-                    "label": "finite(v_block)@masked-backward-dependency",
-                    "predicate_name": "raw_selected_row_prefix_equivalence_external_obligation_0"
-                  }
-                ],
-                "certificate_name": "raw_selected_row_prefix_equivalence_certificate",
-                "execute_name": "raw_execute",
-                "generated_body_sha256": "228cc4104f574ecfcad7d3216f1b3e4c88a5be7ff38c52c8f33bf59893a4a7ab",
-                "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-                "output_functions": [
-                  "raw_o_after"
-                ],
-                "output_parameters": [
-                  "o"
-                ],
-                "post_name": "raw_selected_row_prefix_equivalence_raw_post",
-                "pre_name": "raw_selected_row_prefix_equivalence_raw_pre",
-                "raw_contract_digest": "d96e955ffcc4784d6c80a21c0cb80aa660f5d0d93c79090e37640a766c281527",
-                "schema_version": 3,
-                "singleton_name": "raw_selected_row_prefix_equivalence_raw_singletons",
-                "symbol_prefix": "raw_selected_row_prefix_equivalence"
-              }
-            ]
-          }
-        ],
-        "interpretation": "one_fixed_deployed_implementation",
-        "kind": "static_implementation_interface",
-        "logical_body_sha256": "d461fc4273746f2ca6de13ccbef21b54b12de331c323eedcd4af54b430c0f85d",
-        "schema_version": 1
-      },
-      "sliding_window": false
-    },
-    {
-      "checked_adapter_sha256": "fef031ed9288f20fcc0c07aae15aa8ae3d3c4ab44da650d14f459c7bbabf2349",
-      "head_dim": 256,
-      "raw": {
-        "generated_body_sha256": "34db143377f2beba71d21d21d94dac7ff7bee230e67dc03196363f497ccfd1f5",
-        "implementations": [
-          {
-            "execute_name": "raw_execute",
-            "execution_identity": "907c05ef60936c5b95968793aa0056190906dfe10d4be068822fe48b058f3f7b",
-            "generated_body_sha256": "15914ac84b2643471ea0809631ecaf4dfdb0db406678ea93bc43e3cdddfae387",
-            "kind": "shared_execution",
-            "output_parameters": [
-              "o",
-              "lse"
-            ],
-            "schema_version": 1,
-            "side_type": "RawSide",
-            "standalone_contracts": [
-              {
-                "analyzer_conditions": [],
-                "certificate_name": "raw_batch_invariance_certificate",
-                "execute_name": "raw_execute",
-                "generated_body_sha256": "5f3eae98ff77fd057e6a78daa14309e01a30e081e6d3c0fabcc97245e8d094ea",
-                "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-                "output_functions": [
-                  "raw_o_after",
-                  "raw_lse_after"
-                ],
-                "output_parameters": [
-                  "o",
-                  "lse"
-                ],
-                "post_name": "raw_batch_invariance_raw_post",
-                "pre_name": "raw_batch_invariance_raw_pre",
-                "raw_contract_digest": "9657e611c5b6009ec2537aeb08f9337ed176bc1c189e438e49e04cb823d70943",
-                "schema_version": 3,
-                "singleton_name": "raw_batch_invariance_raw_singletons",
-                "symbol_prefix": "raw_batch_invariance"
-              },
-              {
-                "analyzer_conditions": [
-                  {
-                    "kind": "used_assumption",
-                    "label": "finite(v_block)@masked-backward-dependency",
-                    "predicate_name": "raw_selected_row_prefix_equivalence_used_assumption_0"
-                  },
-                  {
-                    "kind": "external_obligation",
-                    "label": "finite(v_block)@masked-backward-dependency",
-                    "predicate_name": "raw_selected_row_prefix_equivalence_external_obligation_0"
-                  }
-                ],
-                "certificate_name": "raw_selected_row_prefix_equivalence_certificate",
-                "execute_name": "raw_execute",
-                "generated_body_sha256": "4fc01e138a3fc5d9cd954733372002539e4e16c6b7a4d9ea78f115856b0ef487",
-                "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-                "output_functions": [
-                  "raw_o_after"
-                ],
-                "output_parameters": [
-                  "o"
-                ],
-                "post_name": "raw_selected_row_prefix_equivalence_raw_post",
-                "pre_name": "raw_selected_row_prefix_equivalence_raw_pre",
-                "raw_contract_digest": "d9aaf9445149de8b389d5a5ebf5d19c130d412dfc082126d6975b1c54721b0a2",
-                "schema_version": 3,
-                "singleton_name": "raw_selected_row_prefix_equivalence_raw_singletons",
-                "symbol_prefix": "raw_selected_row_prefix_equivalence"
-              }
-            ]
-          }
-        ],
-        "interpretation": "one_fixed_deployed_implementation",
-        "kind": "static_implementation_interface",
-        "logical_body_sha256": "59c21e6be73e0940795fd6dc598d9959e1a9ac62e9fed7e77faa438df5faac70",
-        "schema_version": 1
-      },
-      "sliding_window": false
-    },
-    {
-      "checked_adapter_sha256": "1295bd1db0e0114c08e7f4bc79be73f38d734913f3a9a61d18d075ca60ae5fec",
-      "head_dim": 512,
-      "raw": {
-        "generated_body_sha256": "112d4be6dcc8bc9d51c50c457cb11e190301a00ad5d5c11bc3f8f49c8094f0c0",
-        "implementations": [
-          {
-            "execute_name": "raw_execute",
-            "execution_identity": "111f45381f5a787f6d9ef8d6177f93cd5d87a6a004ecc241618aabbe766baccc",
-            "generated_body_sha256": "5dc15375a8ca5c95434b090598bc49480d8ca4f8fb324f34a1292d51009a138d",
-            "kind": "shared_execution",
-            "output_parameters": [
-              "o",
-              "lse"
-            ],
-            "schema_version": 1,
-            "side_type": "RawSide",
-            "standalone_contracts": [
-              {
-                "analyzer_conditions": [],
-                "certificate_name": "raw_batch_invariance_certificate",
-                "execute_name": "raw_execute",
-                "generated_body_sha256": "fd8cbcf5c74b9538831c20ca40b5c379bf6d90f9415c22a9a750ce00e10d9def",
-                "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-                "output_functions": [
-                  "raw_o_after",
-                  "raw_lse_after"
-                ],
-                "output_parameters": [
-                  "o",
-                  "lse"
-                ],
-                "post_name": "raw_batch_invariance_raw_post",
-                "pre_name": "raw_batch_invariance_raw_pre",
-                "raw_contract_digest": "6de26fa910a767edf6d51b1a5164b587e2b0e11383adce791aca9e197a6eed2c",
-                "schema_version": 3,
-                "singleton_name": "raw_batch_invariance_raw_singletons",
-                "symbol_prefix": "raw_batch_invariance"
-              },
-              {
-                "analyzer_conditions": [
-                  {
-                    "kind": "used_assumption",
-                    "label": "finite(v_block)@masked-backward-dependency",
-                    "predicate_name": "raw_selected_row_prefix_equivalence_used_assumption_0"
-                  },
-                  {
-                    "kind": "external_obligation",
-                    "label": "finite(v_block)@masked-backward-dependency",
-                    "predicate_name": "raw_selected_row_prefix_equivalence_external_obligation_0"
-                  }
-                ],
-                "certificate_name": "raw_selected_row_prefix_equivalence_certificate",
-                "execute_name": "raw_execute",
-                "generated_body_sha256": "b4d02cb5616a6b0717e608a627b5fa9a861c74f44c302349ad7fe4c40d1801c2",
-                "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-                "output_functions": [
-                  "raw_o_after"
-                ],
-                "output_parameters": [
-                  "o"
-                ],
-                "post_name": "raw_selected_row_prefix_equivalence_raw_post",
-                "pre_name": "raw_selected_row_prefix_equivalence_raw_pre",
-                "raw_contract_digest": "2e2afc7cbed4a69345e43864521195b9128b227e49e0827123d001ecd64eea2e",
-                "schema_version": 3,
-                "singleton_name": "raw_selected_row_prefix_equivalence_raw_singletons",
-                "symbol_prefix": "raw_selected_row_prefix_equivalence"
-              }
-            ]
-          }
-        ],
-        "interpretation": "one_fixed_deployed_implementation",
-        "kind": "static_implementation_interface",
-        "logical_body_sha256": "6acb40c7faf631042dff0021d5735e48842c01104da4277ceb4b8a79b2946f5b",
-        "schema_version": 1
-      },
-      "sliding_window": false
-    },
-    {
-      "checked_adapter_sha256": "f83b97a430fe66754b7feb39873fd677d9b3489f562b54300aa122884784f4fe",
+      "checked_adapter_sha256": "49f43a51dfc540537f8f2580ee61ce41f55a194a2ff6c959237456b0e1ed39c9",
       "head_dim": 128,
       "raw": {
         "generated_body_sha256": "f67cbf1b464df6e84ceec6d2963724437b8d8cda9cff96b24df8f452acb51261",
         "implementations": [
           {
             "execute_name": "raw_execute",
-            "execution_identity": "67308d1d5d78652b1a352d4a10da365f8a1d4a3ae8ed6eb33689dca0e42a3135",
-            "generated_body_sha256": "18519266d2a75b4f1239cf3f6a0e298f2afae15ae77ba43f3a946742cf45fdd1",
+            "execution_identity": "4df18ccc3560c0d58d530579840eb4579177b7fefbb34ce2c993a4d9bf62251e",
+            "generated_body_sha256": "39b82845480d820e8fbe619aea343de6fd448a31372df36663efd5f1436e1d76",
             "kind": "shared_execution",
             "output_parameters": [
               "o",
@@ -390,7 +23,7 @@
                 "analyzer_conditions": [],
                 "certificate_name": "raw_batch_invariance_certificate",
                 "execute_name": "raw_execute",
-                "generated_body_sha256": "1ff1cdce239bc26fc945abdc2bb0c13a1dc3ab4e04deb98af5144cb519ec951a",
+                "generated_body_sha256": "6b20e93c12d3f8947faeaa54cc403b1b960b645b7e31cabc31825d854a180e8f",
                 "kernel": "fattn_varlen_paged_swa_kernel",
                 "output_functions": [
                   "raw_o_after",
@@ -402,7 +35,7 @@
                 ],
                 "post_name": "raw_batch_invariance_raw_post",
                 "pre_name": "raw_batch_invariance_raw_pre",
-                "raw_contract_digest": "5eac6bedc5d66ead737d18127900dc05014da0a8a83a011f4dcda81a8299707e",
+                "raw_contract_digest": "ccc4670986414aeecca8f095bfdb2d95ca75c74a0ab8e2bca302daf224cba85a",
                 "schema_version": 3,
                 "singleton_name": "raw_batch_invariance_raw_singletons",
                 "symbol_prefix": "raw_batch_invariance"
@@ -422,7 +55,7 @@
                 ],
                 "certificate_name": "raw_selected_row_prefix_equivalence_certificate",
                 "execute_name": "raw_execute",
-                "generated_body_sha256": "8e9cc2da093a548ea9824eab255f94112610a6710a0d289816a2d8da69c6fa44",
+                "generated_body_sha256": "641807fa19b6139c32b29b6b9191e83efdf046989586eeff87af7a704138679b",
                 "kernel": "fattn_varlen_paged_swa_kernel",
                 "output_functions": [
                   "raw_o_after"
@@ -432,7 +65,7 @@
                 ],
                 "post_name": "raw_selected_row_prefix_equivalence_raw_post",
                 "pre_name": "raw_selected_row_prefix_equivalence_raw_pre",
-                "raw_contract_digest": "5bb6f7b5d26e2688f271e5101ad7e881de5ee0909e9b7a3ccfa382b4f738bdaa",
+                "raw_contract_digest": "a5d5bb922189c213eb4ce499822f28db3911971eb7f99238852e15507cbeda2c",
                 "schema_version": 3,
                 "singleton_name": "raw_selected_row_prefix_equivalence_raw_singletons",
                 "symbol_prefix": "raw_selected_row_prefix_equivalence"
@@ -448,15 +81,15 @@
       "sliding_window": true
     },
     {
-      "checked_adapter_sha256": "2f1b0471e5276f71450a6d76b2e5c771a0154c77f42557155bd725f453446888",
+      "checked_adapter_sha256": "17742625eee7d1db32de59edd9c56ca2127897a504cd8e07380dd2fa6bc08a10",
       "head_dim": 256,
       "raw": {
         "generated_body_sha256": "52799bea26b028be621217e7cfdc970b1a2be2ceb6e7507f92e3b2c002dfe7d5",
         "implementations": [
           {
             "execute_name": "raw_execute",
-            "execution_identity": "8c69c02e49a17a8b52afc609977ff412baed4a5a4618d695f955f7dea73b9a46",
-            "generated_body_sha256": "ba8a8638297bbf01551a8399fa97e61e4f50c0788673a681dba8c97d43d33b60",
+            "execution_identity": "e0e45da14a25f3ae71aecc67fae2754a22d59a2253353e9f81c93d181a3d30d1",
+            "generated_body_sha256": "d7c344857485d87f9f598ef13c0f1bf3bcb92dc43de27426f8311a95a334788b",
             "kind": "shared_execution",
             "output_parameters": [
               "o",
@@ -469,7 +102,7 @@
                 "analyzer_conditions": [],
                 "certificate_name": "raw_batch_invariance_certificate",
                 "execute_name": "raw_execute",
-                "generated_body_sha256": "c56664c6b36e97145a48b275077df2fbbb3ad026aa8f6c46ababe555b26651a8",
+                "generated_body_sha256": "0ebf459e9fb6582a1b62267c1a1333149b6445c34a32ed6af189aead9d3f3c7b",
                 "kernel": "fattn_varlen_paged_swa_kernel",
                 "output_functions": [
                   "raw_o_after",
@@ -481,7 +114,7 @@
                 ],
                 "post_name": "raw_batch_invariance_raw_post",
                 "pre_name": "raw_batch_invariance_raw_pre",
-                "raw_contract_digest": "fc54c323dd7f105e3b151bbbb03e0b0e85c89e7a320b8976aa9072a0769c16ac",
+                "raw_contract_digest": "6cdeff6771f52d49d86a0b451cbf7235a4cb111b90faecec2274c5c260f0dd26",
                 "schema_version": 3,
                 "singleton_name": "raw_batch_invariance_raw_singletons",
                 "symbol_prefix": "raw_batch_invariance"
@@ -501,7 +134,7 @@
                 ],
                 "certificate_name": "raw_selected_row_prefix_equivalence_certificate",
                 "execute_name": "raw_execute",
-                "generated_body_sha256": "1d94e244bf45369e162b97aa5770c8784894cbb6cd07fd2e339407c91ff74009",
+                "generated_body_sha256": "c7df1b875b3431ad90b766c7d5aba665296d7c1bf7159095da8613f74ce6a713",
                 "kernel": "fattn_varlen_paged_swa_kernel",
                 "output_functions": [
                   "raw_o_after"
@@ -511,7 +144,7 @@
                 ],
                 "post_name": "raw_selected_row_prefix_equivalence_raw_post",
                 "pre_name": "raw_selected_row_prefix_equivalence_raw_pre",
-                "raw_contract_digest": "f53e6489f1a37203a8682cd743842780c19c679416163ab3477bf6715c399897",
+                "raw_contract_digest": "3d518d1dbd66ddfa8cab908cae4b593e49a02f9ac4779d31422381e4375472df",
                 "schema_version": 3,
                 "singleton_name": "raw_selected_row_prefix_equivalence_raw_singletons",
                 "symbol_prefix": "raw_selected_row_prefix_equivalence"
@@ -535,14 +168,12 @@
         "D_HEAD": 128,
         "PAGE_BLOCK_SIZE": 64
       },
-      "execution_identity": "7f9cb484941464027bf753b67f010f24a5ecc361ceb6dbbe90ceba1fe1a1f148",
+      "execution_identity": "4df18ccc3560c0d58d530579840eb4579177b7fefbb34ce2c993a4d9bf62251e",
       "families": [
-        "gemma3",
-        "llama3",
-        "qwen3"
+        "gemma3"
       ],
-      "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-      "source": "fattn_paged.py"
+      "kernel": "fattn_varlen_paged_swa_kernel",
+      "source": "fattn_paged_swa.py"
     },
     {
       "constants": {
@@ -551,87 +182,887 @@
         "D_HEAD": 256,
         "PAGE_BLOCK_SIZE": 64
       },
-      "execution_identity": "907c05ef60936c5b95968793aa0056190906dfe10d4be068822fe48b058f3f7b",
+      "execution_identity": "e0e45da14a25f3ae71aecc67fae2754a22d59a2253353e9f81c93d181a3d30d1",
       "families": [
-        "gemma3"
+        "gemma3",
+        "gemma4"
       ],
-      "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-      "source": "fattn_paged.py"
+      "kernel": "fattn_varlen_paged_swa_kernel",
+      "source": "fattn_paged_swa.py"
     },
     {
       "constants": {
-        "BLOCK_M": 16,
-        "BLOCK_N": 64,
-        "D_HEAD": 512,
-        "PAGE_BLOCK_SIZE": 64
+        "BLOCK": 1,
+        "D_HEAD": 128,
+        "SPLITS": 4
       },
-      "execution_identity": "111f45381f5a787f6d9ef8d6177f93cd5d87a6a004ecc241618aabbe766baccc",
+      "execution_identity": "8f6c4aa9239983c43dfab494f43d3a0d5b72b1030402390bf0d3493850942be3",
+      "families": [
+        "gemma3",
+        "llama3",
+        "qwen3"
+      ],
+      "kernel": "merge_attention",
+      "source": "gqa_merge.py"
+    },
+    {
+      "constants": {
+        "BLOCK": 1,
+        "D_HEAD": 256,
+        "SPLITS": 4
+      },
+      "execution_identity": "6e13d8997df818d24d44c02374aed6c3e10ca0a49f3dca5e7da453696ba41f76",
+      "families": [
+        "gemma3"
+      ],
+      "kernel": "merge_attention",
+      "source": "gqa_merge.py"
+    },
+    {
+      "constants": {
+        "BLOCK": 1,
+        "D_HEAD": 512,
+        "SPLITS": 4
+      },
+      "execution_identity": "528b895a3aefdf429d415f7436a6b3eeb0187905e168d839440cc9e5834c659d",
       "families": [
         "gemma4"
       ],
-      "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-      "source": "fattn_paged.py"
+      "kernel": "merge_attention",
+      "source": "gqa_merge.py"
     },
     {
       "constants": {
         "BLOCK_M": 32,
         "BLOCK_N": 64,
-        "D_HEAD": 128,
-        "PAGE_BLOCK_SIZE": 64
+        "D_HEAD": 256,
+        "PACK": 2,
+        "PAGE_BLOCK_SIZE": 64,
+        "SPLITS": 4
       },
-      "execution_identity": "aa59e4bff69abd3c3fe2308a9eb60f12351e7838143149bec73375838f08b0ad",
+      "execution_identity": "3874af117ce52ccacb4647836d30062f8978f2bd58b32391309a287d6b9c41b7",
       "families": [
-        "llama3",
-        "qwen3"
+        "gemma3"
       ],
-      "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-      "source": "fattn_paged.py"
+      "kernel": "split_attention",
+      "source": "gqa_split.py"
+    },
+    {
+      "constants": {
+        "BLOCK_M": 32,
+        "BLOCK_N": 64,
+        "D_HEAD": 512,
+        "PACK": 16,
+        "PAGE_BLOCK_SIZE": 64,
+        "SPLITS": 4
+      },
+      "execution_identity": "8ee9958cc968c3e698b628208f0f6065d891d90f05bc702cf2acf787d343b176",
+      "families": [
+        "gemma4"
+      ],
+      "kernel": "split_attention",
+      "source": "gqa_split.py"
+    },
+    {
+      "constants": {
+        "BLOCK_M": 32,
+        "BLOCK_N": 64,
+        "D_HEAD": 512,
+        "PACK": 8,
+        "PAGE_BLOCK_SIZE": 64,
+        "SPLITS": 4
+      },
+      "execution_identity": "dc5cb6a3236d122d39ba8dc56d147fe4198da866dc4b5c396bfd155a864a154c",
+      "families": [
+        "gemma4"
+      ],
+      "kernel": "split_attention",
+      "source": "gqa_split.py"
     },
     {
       "constants": {
         "BLOCK_M": 64,
         "BLOCK_N": 64,
         "D_HEAD": 128,
-        "PAGE_BLOCK_SIZE": 64
+        "PACK": 2,
+        "PAGE_BLOCK_SIZE": 64,
+        "SPLITS": 4
       },
-      "execution_identity": "16f712c36f0fe1154046ff43794c364de0a7d6667051f6a1a4c0b40ebb5f2814",
+      "execution_identity": "a21044451451a943642b49231f1ee3aba562f2a7334be881a807b4c3a79f771a",
+      "families": [
+        "gemma3",
+        "qwen3"
+      ],
+      "kernel": "split_attention",
+      "source": "gqa_split.py"
+    },
+    {
+      "constants": {
+        "BLOCK_M": 64,
+        "BLOCK_N": 64,
+        "D_HEAD": 128,
+        "PACK": 3,
+        "PAGE_BLOCK_SIZE": 64,
+        "SPLITS": 4
+      },
+      "execution_identity": "69aaed7c8ac47ef62535979d4611745e73d43d5e6075bc8597e9adcfb51edc5e",
+      "families": [
+        "llama3"
+      ],
+      "kernel": "split_attention",
+      "source": "gqa_split.py"
+    },
+    {
+      "constants": {
+        "BLOCK_M": 64,
+        "BLOCK_N": 64,
+        "D_HEAD": 128,
+        "PACK": 4,
+        "PAGE_BLOCK_SIZE": 64,
+        "SPLITS": 4
+      },
+      "execution_identity": "87215686caaaceefd71c4bedc0837c30a1e0dc7589775290cc8800f9775b06e5",
       "families": [
         "llama3",
         "qwen3"
       ],
-      "kernel": "fattn_varlen_paged_fwd_block_ptr_kernel",
-      "source": "fattn_paged.py"
+      "kernel": "split_attention",
+      "source": "gqa_split.py"
     },
     {
       "constants": {
-        "BLOCK_M": 16,
+        "BLOCK_M": 64,
         "BLOCK_N": 64,
         "D_HEAD": 128,
-        "PAGE_BLOCK_SIZE": 64
+        "PACK": 8,
+        "PAGE_BLOCK_SIZE": 64,
+        "SPLITS": 4
       },
-      "execution_identity": "67308d1d5d78652b1a352d4a10da365f8a1d4a3ae8ed6eb33689dca0e42a3135",
+      "execution_identity": "e46b1120da2aecb254a0346fd65cc414d22ebe4f72a6d6338d3e73170867b6ea",
       "families": [
-        "gemma3"
+        "llama3"
       ],
-      "kernel": "fattn_varlen_paged_swa_kernel",
-      "source": "fattn_paged_swa.py"
-    },
-    {
-      "constants": {
-        "BLOCK_M": 16,
-        "BLOCK_N": 64,
-        "D_HEAD": 256,
-        "PAGE_BLOCK_SIZE": 64
-      },
-      "execution_identity": "8c69c02e49a17a8b52afc609977ff412baed4a5a4618d695f955f7dea73b9a46",
-      "families": [
-        "gemma3",
-        "gemma4"
-      ],
-      "kernel": "fattn_varlen_paged_swa_kernel",
-      "source": "fattn_paged_swa.py"
+      "kernel": "split_attention",
+      "source": "gqa_split.py"
     }
   ],
   "kind": "geometry_dispatched_attention_interfaces",
-  "schema_version": 1
+  "schema_version": 3,
+  "split_gqa": [
+    {
+      "checked_adapter_sha256": "0426c597d5bca4e6922effc91812f7b98ffcf5910da6d834f5847df166d79947",
+      "head_dim": 128,
+      "pack": null,
+      "raw": {
+        "generated_body_sha256": "bf76a42bcc31862b4f71f389ca6c7e4eb6fc7a527f3bb1c74d55471b6a7eabef",
+        "implementations": [
+          {
+            "execute_name": "merge_execute",
+            "execution_identity": "8f6c4aa9239983c43dfab494f43d3a0d5b72b1030402390bf0d3493850942be3",
+            "generated_body_sha256": "d627a04156e24a4c3be6bd38b9f9fc2f994aba34e6e8591faccb7c580ccc42e6",
+            "kind": "shared_execution",
+            "output_parameters": [
+              "output"
+            ],
+            "schema_version": 1,
+            "side_type": "MergeSide",
+            "standalone_contracts": [
+              {
+                "analyzer_conditions": [],
+                "certificate_name": "merge_batch_invariance_certificate",
+                "execute_name": "merge_execute",
+                "generated_body_sha256": "d627a04156e24a4c3be6bd38b9f9fc2f994aba34e6e8591faccb7c580ccc42e6",
+                "kernel": "merge_attention",
+                "output_functions": [
+                  "merge_output_after"
+                ],
+                "output_parameters": [
+                  "output"
+                ],
+                "post_name": "merge_batch_invariance_raw_post",
+                "pre_name": "merge_batch_invariance_raw_pre",
+                "raw_contract_digest": "71f1842ea5786f6cc4e4c5fc116b08fc3f7e2b06be9957e37e65b11779bc6534",
+                "schema_version": 3,
+                "singleton_name": null,
+                "symbol_prefix": "merge_batch_invariance"
+              }
+            ]
+          }
+        ],
+        "interpretation": "one_fixed_deployed_implementation",
+        "kind": "static_implementation_interface",
+        "logical_body_sha256": "1ba3a0bb98dca80100350dddddc7d0edb858dde13b87d883a23bd825a5481223",
+        "schema_version": 1
+      },
+      "stage": "merge"
+    },
+    {
+      "checked_adapter_sha256": "87d1ae656d9ca643024694888dfb88232fa10459b7a78013428e347a36d6810f",
+      "head_dim": 256,
+      "pack": null,
+      "raw": {
+        "generated_body_sha256": "3370f865211a86b2df52b042bbaaa462c40ab0c45e223c9ca7de2a5e7bbf09cb",
+        "implementations": [
+          {
+            "execute_name": "merge_execute",
+            "execution_identity": "6e13d8997df818d24d44c02374aed6c3e10ca0a49f3dca5e7da453696ba41f76",
+            "generated_body_sha256": "6c1ce8fb9ab448a232190693873d5887b1f72882961bc45da85610c299260196",
+            "kind": "shared_execution",
+            "output_parameters": [
+              "output"
+            ],
+            "schema_version": 1,
+            "side_type": "MergeSide",
+            "standalone_contracts": [
+              {
+                "analyzer_conditions": [],
+                "certificate_name": "merge_batch_invariance_certificate",
+                "execute_name": "merge_execute",
+                "generated_body_sha256": "6c1ce8fb9ab448a232190693873d5887b1f72882961bc45da85610c299260196",
+                "kernel": "merge_attention",
+                "output_functions": [
+                  "merge_output_after"
+                ],
+                "output_parameters": [
+                  "output"
+                ],
+                "post_name": "merge_batch_invariance_raw_post",
+                "pre_name": "merge_batch_invariance_raw_pre",
+                "raw_contract_digest": "ea1c6be97e0906ec05edf0b47762b30c63a0149da48c2989b459c8bf0fdfd8e2",
+                "schema_version": 3,
+                "singleton_name": null,
+                "symbol_prefix": "merge_batch_invariance"
+              }
+            ]
+          }
+        ],
+        "interpretation": "one_fixed_deployed_implementation",
+        "kind": "static_implementation_interface",
+        "logical_body_sha256": "44cc1eb8b6b5da3d246abb3769b3a6fcb31a24cef2e3947bd05ba3e8e79aab32",
+        "schema_version": 1
+      },
+      "stage": "merge"
+    },
+    {
+      "checked_adapter_sha256": "5e98eea694faed67e4329d939b22c28a6b175ebfea92269cda05c19e89bd08eb",
+      "head_dim": 512,
+      "pack": null,
+      "raw": {
+        "generated_body_sha256": "71ceb6c11f3c3d1d6a47823a545de2cf9b2280ecf4ad55ce7dfb2021abb07bba",
+        "implementations": [
+          {
+            "execute_name": "merge_execute",
+            "execution_identity": "528b895a3aefdf429d415f7436a6b3eeb0187905e168d839440cc9e5834c659d",
+            "generated_body_sha256": "e8d1c8d0ec534c815c2b76e467b6e57df0010a31983f7efccda6432b67ba74a3",
+            "kind": "shared_execution",
+            "output_parameters": [
+              "output"
+            ],
+            "schema_version": 1,
+            "side_type": "MergeSide",
+            "standalone_contracts": [
+              {
+                "analyzer_conditions": [],
+                "certificate_name": "merge_batch_invariance_certificate",
+                "execute_name": "merge_execute",
+                "generated_body_sha256": "e8d1c8d0ec534c815c2b76e467b6e57df0010a31983f7efccda6432b67ba74a3",
+                "kernel": "merge_attention",
+                "output_functions": [
+                  "merge_output_after"
+                ],
+                "output_parameters": [
+                  "output"
+                ],
+                "post_name": "merge_batch_invariance_raw_post",
+                "pre_name": "merge_batch_invariance_raw_pre",
+                "raw_contract_digest": "6baa598ccfe66486c1e0f755fc9e1920d852339eba67fdcb1bada37012a539de",
+                "schema_version": 3,
+                "singleton_name": null,
+                "symbol_prefix": "merge_batch_invariance"
+              }
+            ]
+          }
+        ],
+        "interpretation": "one_fixed_deployed_implementation",
+        "kind": "static_implementation_interface",
+        "logical_body_sha256": "a1cbd10d01d6b8b5374c95a5fb944375972b31c8463a5e992594ee4b234a8ef9",
+        "schema_version": 1
+      },
+      "stage": "merge"
+    },
+    {
+      "checked_adapter_sha256": "865514e3bc56782253cd723fad86f7d12324f7ce6479483dc48b80bfbf3c8d7e",
+      "head_dim": 256,
+      "pack": 2,
+      "raw": {
+        "generated_body_sha256": "8cb1a1ebfad522753cc7d2c699a51daf5a85736ead7af472c1c6b83f84be0337",
+        "implementations": [
+          {
+            "execute_name": "split_execute",
+            "execution_identity": "3874af117ce52ccacb4647836d30062f8978f2bd58b32391309a287d6b9c41b7",
+            "generated_body_sha256": "69051ef46a8ffded27b96c80d6161058399c76089aebeaa6f2e1db1ada779b24",
+            "kind": "shared_execution",
+            "output_parameters": [
+              "o",
+              "lse"
+            ],
+            "schema_version": 1,
+            "side_type": "SplitSide",
+            "standalone_contracts": [
+              {
+                "analyzer_conditions": [],
+                "certificate_name": "split_batch_invariance_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "8e9c797624a6c4bc6dba3c96061110266b91d8e352eecb1866053a1d5c99b87e",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_o_after",
+                  "split_lse_after"
+                ],
+                "output_parameters": [
+                  "o",
+                  "lse"
+                ],
+                "post_name": "split_batch_invariance_raw_post",
+                "pre_name": "split_batch_invariance_raw_pre",
+                "raw_contract_digest": "ea21245eb60b0b0dc711b5dd2ab266b1e9ca5481102a59d3d1274585f31bff75",
+                "schema_version": 3,
+                "singleton_name": "split_batch_invariance_raw_singletons",
+                "symbol_prefix": "split_batch_invariance"
+              },
+              {
+                "analyzer_conditions": [
+                  {
+                    "kind": "used_assumption",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_used_assumption_0"
+                  },
+                  {
+                    "kind": "external_obligation",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_external_obligation_0"
+                  }
+                ],
+                "certificate_name": "split_selected_row_prefix_equivalence_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "7f3649aea5d701b77abf095124abddf04b9141a94f6d8e21c2b1cdc5687b7dac",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_lse_after",
+                  "split_o_after"
+                ],
+                "output_parameters": [
+                  "lse",
+                  "o"
+                ],
+                "post_name": "split_selected_row_prefix_equivalence_raw_post",
+                "pre_name": "split_selected_row_prefix_equivalence_raw_pre",
+                "raw_contract_digest": "fe88e5c72a30d2d9dd80f4eb13a8d815883891d440d59ebd90a0475801c00e0d",
+                "schema_version": 3,
+                "singleton_name": "split_selected_row_prefix_equivalence_raw_singletons",
+                "symbol_prefix": "split_selected_row_prefix_equivalence"
+              }
+            ]
+          }
+        ],
+        "interpretation": "one_fixed_deployed_implementation",
+        "kind": "static_implementation_interface",
+        "logical_body_sha256": "94948855f5bcd409e7f63f95f6b0337d666636b07a9e6a96d1c6242c9ae6c5fa",
+        "schema_version": 1
+      },
+      "stage": "split"
+    },
+    {
+      "checked_adapter_sha256": "4c5afb6ad7841d20eb0f843c13eab94257f22d00b4881f8f38bf1f4c9c37fe0a",
+      "head_dim": 512,
+      "pack": 16,
+      "raw": {
+        "generated_body_sha256": "18314afb85f0f2bc9e759d0c2945d2a36bc89229a6f7e9528d8607d07855f172",
+        "implementations": [
+          {
+            "execute_name": "split_execute",
+            "execution_identity": "8ee9958cc968c3e698b628208f0f6065d891d90f05bc702cf2acf787d343b176",
+            "generated_body_sha256": "8da85a6ab14bbd7e05385f5e26e0c6408a242012807d4ae5ce851eed086cdfb7",
+            "kind": "shared_execution",
+            "output_parameters": [
+              "o",
+              "lse"
+            ],
+            "schema_version": 1,
+            "side_type": "SplitSide",
+            "standalone_contracts": [
+              {
+                "analyzer_conditions": [],
+                "certificate_name": "split_batch_invariance_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "e7c9a1716b9bab4f8613ac23830b8d469c3e02d2acff7cde12959a76bccbfe8e",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_o_after",
+                  "split_lse_after"
+                ],
+                "output_parameters": [
+                  "o",
+                  "lse"
+                ],
+                "post_name": "split_batch_invariance_raw_post",
+                "pre_name": "split_batch_invariance_raw_pre",
+                "raw_contract_digest": "4cd2153125d55f79763bae65d63c081ec666a276975fd7325c6e5625e080fc45",
+                "schema_version": 3,
+                "singleton_name": "split_batch_invariance_raw_singletons",
+                "symbol_prefix": "split_batch_invariance"
+              },
+              {
+                "analyzer_conditions": [
+                  {
+                    "kind": "used_assumption",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_used_assumption_0"
+                  },
+                  {
+                    "kind": "external_obligation",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_external_obligation_0"
+                  }
+                ],
+                "certificate_name": "split_selected_row_prefix_equivalence_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "37af264002da371fdcce488b9c8765c7039519430a569d8929052a3bf8f1fc77",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_lse_after",
+                  "split_o_after"
+                ],
+                "output_parameters": [
+                  "lse",
+                  "o"
+                ],
+                "post_name": "split_selected_row_prefix_equivalence_raw_post",
+                "pre_name": "split_selected_row_prefix_equivalence_raw_pre",
+                "raw_contract_digest": "0ae3fce2db5aa15904ed6608dc31d1382094e429ed59662ef9539a93988ce0fe",
+                "schema_version": 3,
+                "singleton_name": "split_selected_row_prefix_equivalence_raw_singletons",
+                "symbol_prefix": "split_selected_row_prefix_equivalence"
+              }
+            ]
+          }
+        ],
+        "interpretation": "one_fixed_deployed_implementation",
+        "kind": "static_implementation_interface",
+        "logical_body_sha256": "bedb428ca5f63e720bf038f5c2dd7e423bf916a90aee50b4256bfbebe2b3b00d",
+        "schema_version": 1
+      },
+      "stage": "split"
+    },
+    {
+      "checked_adapter_sha256": "6fe86f844430674e2829fa45900eaa7c7cb4838c456f09fc55782c0b709eda7e",
+      "head_dim": 512,
+      "pack": 8,
+      "raw": {
+        "generated_body_sha256": "10fb55bbbf1425d30fdf7c436ef8652cc30a973ae3a518edf26c0b0d58ad3e06",
+        "implementations": [
+          {
+            "execute_name": "split_execute",
+            "execution_identity": "dc5cb6a3236d122d39ba8dc56d147fe4198da866dc4b5c396bfd155a864a154c",
+            "generated_body_sha256": "01dd6196259440af18ef53d30c96cc99a60407904311f469070cab0026f954b7",
+            "kind": "shared_execution",
+            "output_parameters": [
+              "o",
+              "lse"
+            ],
+            "schema_version": 1,
+            "side_type": "SplitSide",
+            "standalone_contracts": [
+              {
+                "analyzer_conditions": [],
+                "certificate_name": "split_batch_invariance_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "6e2fbb39156fcdf0d3c931f291f757994d143da2d86e5e2addd37219b0af161e",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_o_after",
+                  "split_lse_after"
+                ],
+                "output_parameters": [
+                  "o",
+                  "lse"
+                ],
+                "post_name": "split_batch_invariance_raw_post",
+                "pre_name": "split_batch_invariance_raw_pre",
+                "raw_contract_digest": "e8eb21f2ffe5914d3e1f2e01f3b90c6d85d73c8881fe22ab0bdde5a74a72b442",
+                "schema_version": 3,
+                "singleton_name": "split_batch_invariance_raw_singletons",
+                "symbol_prefix": "split_batch_invariance"
+              },
+              {
+                "analyzer_conditions": [
+                  {
+                    "kind": "used_assumption",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_used_assumption_0"
+                  },
+                  {
+                    "kind": "external_obligation",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_external_obligation_0"
+                  }
+                ],
+                "certificate_name": "split_selected_row_prefix_equivalence_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "084b5ae9e141eae03dd3767b26743865d051909e78484b6d007b3849b2e8f24e",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_lse_after",
+                  "split_o_after"
+                ],
+                "output_parameters": [
+                  "lse",
+                  "o"
+                ],
+                "post_name": "split_selected_row_prefix_equivalence_raw_post",
+                "pre_name": "split_selected_row_prefix_equivalence_raw_pre",
+                "raw_contract_digest": "911c19fd22141d4902a26f65ed136be3d4fd7c8c03f198ddb616341c504111f0",
+                "schema_version": 3,
+                "singleton_name": "split_selected_row_prefix_equivalence_raw_singletons",
+                "symbol_prefix": "split_selected_row_prefix_equivalence"
+              }
+            ]
+          }
+        ],
+        "interpretation": "one_fixed_deployed_implementation",
+        "kind": "static_implementation_interface",
+        "logical_body_sha256": "e4b7c6ce4f436dda7f98d60b6f0ceb550ae477ecf76f999fd16955521f5a569f",
+        "schema_version": 1
+      },
+      "stage": "split"
+    },
+    {
+      "checked_adapter_sha256": "768720d1df8c189f1f6e7e0baf0bfff95c7285cdab1332bac9f999c5b55d5d69",
+      "head_dim": 128,
+      "pack": 2,
+      "raw": {
+        "generated_body_sha256": "dab4e7c09d7e4fc248a2c4cde21dae4fc23fb8fc5b3b50574bb0a255b0c89a6b",
+        "implementations": [
+          {
+            "execute_name": "split_execute",
+            "execution_identity": "a21044451451a943642b49231f1ee3aba562f2a7334be881a807b4c3a79f771a",
+            "generated_body_sha256": "ee7e9c9c7050e47bcd31334f7c9303e87e0e7fbbaa32c136f60fca24369130fa",
+            "kind": "shared_execution",
+            "output_parameters": [
+              "o",
+              "lse"
+            ],
+            "schema_version": 1,
+            "side_type": "SplitSide",
+            "standalone_contracts": [
+              {
+                "analyzer_conditions": [],
+                "certificate_name": "split_batch_invariance_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "c6c3554bb815e7f428ec7ff34a898a985f1952ab7c2ea614f942e6cce00d88da",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_o_after",
+                  "split_lse_after"
+                ],
+                "output_parameters": [
+                  "o",
+                  "lse"
+                ],
+                "post_name": "split_batch_invariance_raw_post",
+                "pre_name": "split_batch_invariance_raw_pre",
+                "raw_contract_digest": "d264694e9c6e6f3b67f6c78f490744f2f5e05447a9155e15d8e47c5395ef948c",
+                "schema_version": 3,
+                "singleton_name": "split_batch_invariance_raw_singletons",
+                "symbol_prefix": "split_batch_invariance"
+              },
+              {
+                "analyzer_conditions": [
+                  {
+                    "kind": "used_assumption",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_used_assumption_0"
+                  },
+                  {
+                    "kind": "external_obligation",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_external_obligation_0"
+                  }
+                ],
+                "certificate_name": "split_selected_row_prefix_equivalence_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "90cd5a020f67f58bc6f10b6f9dfe99795632d212ef3b761ce8f05fc824f95729",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_lse_after",
+                  "split_o_after"
+                ],
+                "output_parameters": [
+                  "lse",
+                  "o"
+                ],
+                "post_name": "split_selected_row_prefix_equivalence_raw_post",
+                "pre_name": "split_selected_row_prefix_equivalence_raw_pre",
+                "raw_contract_digest": "672350498cff8d9110989d0156c3368fb9edfff81abfde28b7f2b9cb7562056b",
+                "schema_version": 3,
+                "singleton_name": "split_selected_row_prefix_equivalence_raw_singletons",
+                "symbol_prefix": "split_selected_row_prefix_equivalence"
+              }
+            ]
+          }
+        ],
+        "interpretation": "one_fixed_deployed_implementation",
+        "kind": "static_implementation_interface",
+        "logical_body_sha256": "6a122d2b6f658ed77b429cd3799fa40693224472a00bdce3da3bedab10dc0a43",
+        "schema_version": 1
+      },
+      "stage": "split"
+    },
+    {
+      "checked_adapter_sha256": "37a6ba5e23ca3532c1e0f306b6d61ad5e4a28694e6478ef78ae26d3d60b52398",
+      "head_dim": 128,
+      "pack": 3,
+      "raw": {
+        "generated_body_sha256": "545bb3c7bcbf713b88c3909a00453bc4549e0571d58cad6d5c13fcdc9e32c3da",
+        "implementations": [
+          {
+            "execute_name": "split_execute",
+            "execution_identity": "69aaed7c8ac47ef62535979d4611745e73d43d5e6075bc8597e9adcfb51edc5e",
+            "generated_body_sha256": "30fc54839cc784e7cb907e0893c4ea986ebaff57ce1f2504d6df996a7ffd0e13",
+            "kind": "shared_execution",
+            "output_parameters": [
+              "o",
+              "lse"
+            ],
+            "schema_version": 1,
+            "side_type": "SplitSide",
+            "standalone_contracts": [
+              {
+                "analyzer_conditions": [],
+                "certificate_name": "split_batch_invariance_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "1731baeacbed2ff0b30316ee94637061ddce9fbde18567d9a5eeb409c2cadd96",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_o_after",
+                  "split_lse_after"
+                ],
+                "output_parameters": [
+                  "o",
+                  "lse"
+                ],
+                "post_name": "split_batch_invariance_raw_post",
+                "pre_name": "split_batch_invariance_raw_pre",
+                "raw_contract_digest": "92facc3093a6ee9c7bdf111a3d965e06e5f0f20c5f01932f2e374e29e303abb8",
+                "schema_version": 3,
+                "singleton_name": "split_batch_invariance_raw_singletons",
+                "symbol_prefix": "split_batch_invariance"
+              },
+              {
+                "analyzer_conditions": [
+                  {
+                    "kind": "used_assumption",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_used_assumption_0"
+                  },
+                  {
+                    "kind": "external_obligation",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_external_obligation_0"
+                  }
+                ],
+                "certificate_name": "split_selected_row_prefix_equivalence_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "1b60b8b7e4a7662ba1fdb3de79f56cd8f101d656d19ae176ee2f5d79358af343",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_lse_after",
+                  "split_o_after"
+                ],
+                "output_parameters": [
+                  "lse",
+                  "o"
+                ],
+                "post_name": "split_selected_row_prefix_equivalence_raw_post",
+                "pre_name": "split_selected_row_prefix_equivalence_raw_pre",
+                "raw_contract_digest": "b5f4b17751a2b40e3d0129e4af6d6b6ab32baf4a10c9ddafd6d70c2ea50a0f48",
+                "schema_version": 3,
+                "singleton_name": "split_selected_row_prefix_equivalence_raw_singletons",
+                "symbol_prefix": "split_selected_row_prefix_equivalence"
+              }
+            ]
+          }
+        ],
+        "interpretation": "one_fixed_deployed_implementation",
+        "kind": "static_implementation_interface",
+        "logical_body_sha256": "b548da9034b587a59a23d8fcb1636013c9737bf3319b8e561af714ef684cd40e",
+        "schema_version": 1
+      },
+      "stage": "split"
+    },
+    {
+      "checked_adapter_sha256": "5422177d8ff9a70704fc12cece0358ea592622c4705f2c0e1c7382b29d588a30",
+      "head_dim": 128,
+      "pack": 4,
+      "raw": {
+        "generated_body_sha256": "339d3852a9c16afe5f8d748817b51b6e0586485217a7a31898dbcd6ce323b411",
+        "implementations": [
+          {
+            "execute_name": "split_execute",
+            "execution_identity": "87215686caaaceefd71c4bedc0837c30a1e0dc7589775290cc8800f9775b06e5",
+            "generated_body_sha256": "f4fd505d43ebee4ec0633395be4caf745d5f13cf3b0a7a2838727f686fc9a9c4",
+            "kind": "shared_execution",
+            "output_parameters": [
+              "o",
+              "lse"
+            ],
+            "schema_version": 1,
+            "side_type": "SplitSide",
+            "standalone_contracts": [
+              {
+                "analyzer_conditions": [],
+                "certificate_name": "split_batch_invariance_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "0de1349cf4dec41e84819da1d0ba98a4570cb899e179f88bfbf6ec3deb87827f",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_o_after",
+                  "split_lse_after"
+                ],
+                "output_parameters": [
+                  "o",
+                  "lse"
+                ],
+                "post_name": "split_batch_invariance_raw_post",
+                "pre_name": "split_batch_invariance_raw_pre",
+                "raw_contract_digest": "51806e0141759c4e457c7ecd75f98a3c0a7158600ee8eba049ac10f3c8a81d63",
+                "schema_version": 3,
+                "singleton_name": "split_batch_invariance_raw_singletons",
+                "symbol_prefix": "split_batch_invariance"
+              },
+              {
+                "analyzer_conditions": [
+                  {
+                    "kind": "used_assumption",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_used_assumption_0"
+                  },
+                  {
+                    "kind": "external_obligation",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_external_obligation_0"
+                  }
+                ],
+                "certificate_name": "split_selected_row_prefix_equivalence_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "715aaf0b2b2b23ad3c1d79f5a092c789edb6430fd0023d79c7ba1601a1b750bc",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_lse_after",
+                  "split_o_after"
+                ],
+                "output_parameters": [
+                  "lse",
+                  "o"
+                ],
+                "post_name": "split_selected_row_prefix_equivalence_raw_post",
+                "pre_name": "split_selected_row_prefix_equivalence_raw_pre",
+                "raw_contract_digest": "ab58542828f9b468efc0e87e3df3311504d14b604c0559268b84a3f178710901",
+                "schema_version": 3,
+                "singleton_name": "split_selected_row_prefix_equivalence_raw_singletons",
+                "symbol_prefix": "split_selected_row_prefix_equivalence"
+              }
+            ]
+          }
+        ],
+        "interpretation": "one_fixed_deployed_implementation",
+        "kind": "static_implementation_interface",
+        "logical_body_sha256": "faa2f78da238f25689e95cb09013b4b290f78f9f0c8cec9fd79e020cb58e06fb",
+        "schema_version": 1
+      },
+      "stage": "split"
+    },
+    {
+      "checked_adapter_sha256": "b9aa17d9409f6cd06018f1d25ca59bbc4d538f2b4eed6659e10c7dd6ced8d2e1",
+      "head_dim": 128,
+      "pack": 8,
+      "raw": {
+        "generated_body_sha256": "a59b79ef193fab8631f939ac8e81e5c4f5fdf98143af68913639a0e5a3c96f0b",
+        "implementations": [
+          {
+            "execute_name": "split_execute",
+            "execution_identity": "e46b1120da2aecb254a0346fd65cc414d22ebe4f72a6d6338d3e73170867b6ea",
+            "generated_body_sha256": "020f01b20bde77e37116c3cad1ef82050ed5bbc801c89d74a2670481bc1f538a",
+            "kind": "shared_execution",
+            "output_parameters": [
+              "o",
+              "lse"
+            ],
+            "schema_version": 1,
+            "side_type": "SplitSide",
+            "standalone_contracts": [
+              {
+                "analyzer_conditions": [],
+                "certificate_name": "split_batch_invariance_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "71a6f37f195089ff9068441ddfbbb441874a40d40f06462799238dbfbd9be6fc",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_o_after",
+                  "split_lse_after"
+                ],
+                "output_parameters": [
+                  "o",
+                  "lse"
+                ],
+                "post_name": "split_batch_invariance_raw_post",
+                "pre_name": "split_batch_invariance_raw_pre",
+                "raw_contract_digest": "8ce1c95aa918a2288af97fea358aef9e1af3775320b7659fd07b86d9b8de2d63",
+                "schema_version": 3,
+                "singleton_name": "split_batch_invariance_raw_singletons",
+                "symbol_prefix": "split_batch_invariance"
+              },
+              {
+                "analyzer_conditions": [
+                  {
+                    "kind": "used_assumption",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_used_assumption_0"
+                  },
+                  {
+                    "kind": "external_obligation",
+                    "label": "finite(v_block)@masked-backward-dependency",
+                    "predicate_name": "split_selected_row_prefix_equivalence_external_obligation_0"
+                  }
+                ],
+                "certificate_name": "split_selected_row_prefix_equivalence_certificate",
+                "execute_name": "split_execute",
+                "generated_body_sha256": "767555c9b42ca88c22c82eb0f123017f1a914865d45b29237646ff386b150f1b",
+                "kernel": "split_attention",
+                "output_functions": [
+                  "split_lse_after",
+                  "split_o_after"
+                ],
+                "output_parameters": [
+                  "lse",
+                  "o"
+                ],
+                "post_name": "split_selected_row_prefix_equivalence_raw_post",
+                "pre_name": "split_selected_row_prefix_equivalence_raw_pre",
+                "raw_contract_digest": "912c56b996c13929484f213a5067b76846f478b90b8612f7b13409de073b95e6",
+                "schema_version": 3,
+                "singleton_name": "split_selected_row_prefix_equivalence_raw_singletons",
+                "symbol_prefix": "split_selected_row_prefix_equivalence"
+              }
+            ]
+          }
+        ],
+        "interpretation": "one_fixed_deployed_implementation",
+        "kind": "static_implementation_interface",
+        "logical_body_sha256": "c85a6cc58e48c1a7f31c6493450ef1060ff11c0e5ef11269812581da70ad7a76",
+        "schema_version": 1
+      },
+      "stage": "split"
+    }
+  ]
 }

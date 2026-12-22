@@ -194,10 +194,13 @@ goals. Framework integration and residual trust are described in the
   fold. Its artifact is consumed by production batch-contract paths after
   the shared qualified verifier. Production selected-row paths consume the same
   artifact format and proof entrypoint.
-- The bounded suffix-independence evaluator is a regression/falsification
-  check, not an unbounded proof component. It fully unrolls a few concrete
-  shapes and checks the final symbolic output for suffix variables. This tests
-  the translator, recurrence, and epilogue independently of the proof pipeline.
+- The bounded suffix-independence evaluator unrolls a few concrete causal,
+  sliding-window and split-KV layouts. It checks output stores and compares
+  symbolic K/V dependencies with the expected physical positions after page
+  mapping. Each split partial depends on the visible K/V in its partition,
+  and its log-normalizer depends only on the corresponding keys. This can
+  detect omitted pages as well as extra dependencies. It is an independent
+  regression check limited to the tested shapes.
 - Every `pre(...)` clause remains an ordinary conditional theorem assumption.
   Premise satisfiability is separate from the equality proof obligation:
   if the conjunction is inconsistent, the Hoare-style result is sound but
@@ -481,6 +484,8 @@ subset, even with interface annotations.
 |--------|------|:----------:|:--------:|-------|
 | Matrix multiply | `triton_kernels/matmul.py` | Yes | Yes | 2D grid, k-loop accumulation |
 | Paged attention | `triton_kernels/fattn_paged.py` | Yes | Batch: `o` and private `lse`; selected-row: `o` | General dependency and ordered-loop rules establish causal-prefix equality under reported numerical assumptions. The IR-to-value argument remains trusted |
+| Split-KV attention | `triton_kernels/gqa_split.py` | Yes | Both `o` and `lse` for batch and selected-row projections | Packs the model's query heads per KV head into rows and distributes logical pages across four partitions |
+| Split-KV merge | `triton_kernels/gqa_merge.py` | Yes | Batch projection of `output` | The [checked composition](../docs/kernel-contracts.md#attention) connects each scratch row to the corresponding logical head |
 | Sliding-window paged attention | `triton_kernels/fattn_paged_swa.py` | Yes | Yes, for `o` and private `lse` | Uses a windowed numerical mask while conservatively retaining complete causal-prefix KV premises; it does not certify window-local eviction |
 | RMSNorm / residual RMSNorm | `triton_kernels/rmsnorm*.py` | Yes | Yes | Both residual outputs are checked; the column grid covers arbitrary logical widths while runtime `next_power_of_2(N)` keeps deployed launches single-tile |
 | Gemma row-local primitives | `triton_kernels/{add,gelu_tanh_mul,gemma_qk_norm,gemma_rmsnorm,scaled_embedding}.py` | Yes | Yes | Axis-projection contracts cover the profile-qualified rectangular launches used by vosti-verus |

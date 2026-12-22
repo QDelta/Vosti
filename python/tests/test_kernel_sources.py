@@ -34,7 +34,10 @@ def test_unrelated_files_do_not_invalidate_sources(source_export):
     assert resolve_kernel_sources(source_export)[1] == expected
 
 
-@pytest.mark.parametrize('name', ['matmul.py', 'runtime_contracts.py', 'constants.py', '__init__.py'])
+@pytest.mark.parametrize('name', [
+    'matmul.py', 'gqa_split.py', 'gqa_merge.py', 'fattn_paged_swa.py',
+    'runtime_contracts.py', 'attention_inputs.py', 'constants.py', '__init__.py',
+])
 def test_changed_kernel_or_support_bytes_fail(source_export, name):
     path = source_export / 'kernels/triton_kernels' / name
     path.write_text(path.read_text() + '\n# changed\n')

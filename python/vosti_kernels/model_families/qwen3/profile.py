@@ -84,9 +84,7 @@ _CONTRACT_FIELDS = {
 
 
 def model_config(profile: dict[str, Any]) -> dict[str, Any]:
-    model = dict(profile["model"])
-    model.pop("name")
-    return detached(model)
+    return project_config(profile["model"])
 
 
 def project_config(config: dict[str, Any]) -> dict[str, Any]:
@@ -97,7 +95,17 @@ def project_config(config: dict[str, Any]) -> dict[str, Any]:
     missing = sorted(field for field in _CONFIG_FIELDS if field not in config)
     if missing:
         raise ValueError(f"Qwen3 config lacks required fields {missing}")
-    return detached({field: config[field] for field in sorted(_CONFIG_FIELDS)})
+    projected = {field: config[field] for field in sorted(_CONFIG_FIELDS)}
+    # Qwen checkpoints spell rope_theta as 1000000, while the sealed
+    # configuration uses 1000000.0. Only real-valued fields permit this.
+    for field in ("rope_theta", "rms_norm_eps", "attention_dropout"):
+        value = projected[field]
+        if type(value) is int:
+            try:
+                projected[field] = float(value)
+            except OverflowError as error:
+                raise ValueError(f"Qwen3 {field} is out of range") from error
+    return detached(projected)
 
 
 def model_shape(profile: dict[str, Any]) -> dict[str, int | str]:

@@ -21,7 +21,7 @@ and trust boundary.
 
 | Family | Dense text profiles |
 | --- | --- |
-| Qwen3 | Qwen3 dense text |
+| Qwen3 | 0.6B, 8B |
 | Gemma3 | 4B, 12B, 27B |
 | Gemma4 | 12B, 31B |
 | Llama3 | Llama 3.1 8B, 3.2 3B, 3.3 70B |
@@ -33,8 +33,9 @@ for different GPUs or fine-tuned weights.
 
 All families share continuous batching, decode, page-aligned chunked prefill,
 dynamic request admission, pressure reclamation, prompt/generated-prefix reuse,
-and exact-signature or padded pure-decode CUDA graphs. Full causal and
-sliding-window attention are supported. Sliding-window layers still retain the
+and exact-signature or padded pure-decode CUDA graphs. All ten profiles use
+[packed split-KV attention](docs/kernel-contracts.md) for full causal layers.
+Gemma uses a separate kernel for sliding-window layers. These layers retain the
 complete causal KV prefix; window-local KV eviction is not proved. Multimodal
 execution, MoE, and linear attention are not supported.
 

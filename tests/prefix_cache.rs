@@ -13,6 +13,64 @@ fn prompt(len: usize, seed: u64) -> Vec<u64> {
 }
 
 #[test]
+fn same_batch_duplicate_parent_does_not_block_republication() {
+    let mut cs = CacheScheduler::init(
+        SchedulerConfig { max_num_seqs: 4, max_num_batched_tokens: 4096 }, 24,
+    );
+    let tokens = prompt(3 * PAGE + 1, 4000);
+    let shared = tokens[..PAGE].to_vec();
+    // Same-step allocations cannot consume each other's unmaterialized KV.
+    assert!(cs.allocate_prefill(1, &shared));
+    assert!(cs.allocate_prefill(2, &tokens));
+    cs.publish_full_prefix_pages(1, &shared, 0);
+    cs.publish_full_prefix_pages(2, &tokens, 0);
+    let parent = cs.request_residency.get(&1).unwrap().block_ids[0];
+    let duplicate = cs.request_residency.get(&2).unwrap().block_ids.clone();
+    assert_ne!(parent, duplicate[0]);
+    assert_eq!(cs.match_cached_prefix(&tokens, &Vec::new()), vec![parent]);
+    cs.deallocate(2);
+
+    // A retry builds the suffix on the indexed parent. Every new page must
+    // now be reachable even while the duplicate chain is still in the pool.
+    assert!(cs.allocate_prefill_with_reuse(3, &tokens, &Vec::new()));
+    cs.publish_full_prefix_pages(3, &tokens, 1);
+    let expected = cs.request_residency.get(&3).unwrap().block_ids[..3].to_vec();
+    assert_eq!(expected[0], parent);
+    assert_ne!(expected[1], duplicate[1]);
+    // The old pages have the same hash values as the newly indexed chain.
+    // Reclaiming them must leave the new physical owners in the index.
+    for &bid in duplicate[..3].iter().rev() {
+        assert_eq!(cs.evict_one_cached_leaf(), Some(bid));
+        assert_eq!(cs.match_cached_prefix(&tokens, &Vec::new()), expected);
+    }
+    cs.deallocate(3);
+    assert_eq!(cs.match_cached_prefix(&tokens, &Vec::new()), expected);
+}
+
+#[test]
+fn decode_tail_on_a_duplicate_parent_keeps_its_hash_slot_available() {
+    let mut cs = CacheScheduler::init(
+        SchedulerConfig { max_num_seqs: 4, max_num_batched_tokens: 4096 }, 16,
+    );
+    let shared = prompt(PAGE, 1000);
+    let mut tokens = shared.clone();
+    tokens.extend(prompt(PAGE - 1, 9000));
+    assert!(cs.allocate_prefill(1, &shared));
+    assert!(cs.allocate_prefill(2, &tokens));
+    cs.publish_full_prefix_pages(1, &shared, 0);
+    cs.publish_full_prefix_pages(2, &tokens, 0);
+    cs.append_token(2, 777);
+    tokens.push(777);
+    let hashes = cs.publish_completed_tail(2, &tokens);
+    assert_eq!(hashes.len(), 1);
+    let ids = &cs.request_residency.get(&2).unwrap().block_ids;
+    let tail = cs.blocks.get(&ids[1]).unwrap();
+    assert_eq!(tail.parent_block, Some(ids[0]));
+    assert_eq!(tail.hash_value, hashes[0]);
+    assert!(!cs.hash_to_block.contains_key(&hashes[0]));
+}
+
+#[test]
 fn publication_can_extend_beyond_initial_cache_hits() {
     let mut cs = CacheScheduler::init(
         SchedulerConfig { max_num_seqs: 4, max_num_batched_tokens: 4096 }, 16,

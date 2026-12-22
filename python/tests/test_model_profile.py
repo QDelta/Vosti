@@ -25,6 +25,15 @@ class ProfileValidationTests(unittest.TestCase):
                         profile,
                     )
 
+    def test_every_profile_rejects_a_floating_point_head_dimension(self):
+        for family in (*self.closed_envelope_families, gemma4):
+            for profile in family.model_profiles():
+                with self.subTest(family=family.__name__, model=profile["model"]["name"]):
+                    config = family.model_config(profile)
+                    config["head_dim"] = float(config["head_dim"])
+                    with self.assertRaisesRegex(ValueError, "head_dim"):
+                        family.model_profile_for_config(config)
+
     def test_closed_metadata_rejections_are_shared(self):
         for family in self.closed_envelope_families:
             original = family.scope()

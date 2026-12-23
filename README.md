@@ -1,5 +1,11 @@
 # Vosti
 
+**ASPLOS 2027 artifact evaluation.** The September submission calls this
+system *Verdict*. This branch, `asplos27-ae`, starts from the December
+implementation at `f43707d`. Follow the [evaluation guide](docs/artifact.md)
+to run this version or [inspect the September results](artifact/september/README.md)
+to regenerate the submitted performance figures without a GPU.
+
 Vosti is a research prototype for deterministic LLM inference. It combines
 a Rust serving engine verified with Verus and Triton kernels checked by a
 relational verifier. This repository contains the artifact for

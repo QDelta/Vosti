@@ -1,8 +1,51 @@
 # Evaluating the Vosti artifact
 
-Start with the CPU checks. To try inference, prepare one checkpoint and run
-eight requests before attempting the larger experiments in the
-[paper](https://arxiv.org/abs/2609.38981).
+## Artifact versions
+
+The `asplos27-ae` branch starts from [Vosti on December 22, 2026](https://github.com/QDelta/Vosti/commit/f43707d80a64d0a04282adb39d7027974254dfeb).
+Use this branch for the proofs, tests and new measurements. Development
+continues on `main`. Record `git rev-parse HEAD` with each run.
+
+The September submission used the name *Verdict*. For the original Table 1
+counts and the timings behind Figures 5 and 6, see the
+[September results and source revisions](../artifact/september/README.md).
+To recompute the reported performance ratios with just Python 3, run
+the following command from the repository root.
+
+```bash
+python3 artifact/september/figures.py
+```
+
+### Changes since the September submission
+
+- **Attention and projections.** Full causal attention now packs grouped
+  query heads, partitions KV pages four ways and merges partial results
+  in a fixed order. The [kernel proofs](kernel-contracts.md#attention)
+  cover both stages. Gemma retains a separate sliding-window path.
+  We also retuned linear and QKV matrix tiles by shape.
+- **Scheduling and memory.** After running decode requests, the scheduler
+  resumes chunked prefills ahead of new prompts and budgets for decode
+  growth. It avoids redundant prefix scans and keeps unreachable duplicate
+  chains out of the [reuse index](prefix-cache.md). The server can now
+  [size its KV pool](setup.md#kv-cache-sizing) from a GPU memory budget.
+  Use `VOSTI_NUM_BLOCKS` to hold capacity fixed in comparisons.
+- **Verification and tooling.** The engine and kernel verifier now share a
+  repository. The [deployment checks](deployment.md) validate the selected
+  launches against the model profile. Prepare a new bundle for this revision.
+  The [source counter](../scripts/effort/README.md) measures this checkout.
+  For example, the engine implementation row has 14,145 lines at
+  `f43707d` and 13,334 in the submitted Table 2. The code and accounting
+  rules both changed.
+
+The [determinism guarantee](verification.md#the-claim) compares executions
+with the same model and qualified kernel plan. A change in reduction order
+between revisions can change the logits. Compare logit bits **within** a
+deployment and label timing results with the revision that produced them.
+
+## Run this version
+
+Start with the CPU checks. For a first GPU run, prepare one checkpoint
+and send eight requests before attempting the larger experiments.
 
 | Paper result | Entry point | GPU required |
 | --- | --- | --- |
@@ -15,8 +58,10 @@ eight requests before attempting the larger experiments in the
 
 ## Build the environment
 
-Use Docker on Linux x86-64. From the root of a fresh clone, run these
-commands as your usual non-root user.
+Use Docker on Linux x86-64. Start from a standalone clone of `asplos27-ae`
+so the container can access the Git metadata needed by the source counter.
+A linked worktree can point to metadata outside the mounted directory.
+From the repository root, run these commands as your usual non-root user.
 
 ```bash
 docker build --build-arg VOSTI_UID="$(id -u)" --build-arg VOSTI_GID="$(id -g)" \
@@ -35,6 +80,18 @@ Allow network access for the image build and Cargo downloads. Even the CPU
 setup installs CUDA-enabled PyTorch, but it needs no GPU or host driver.
 Budget disk space for the image, build caches, weights and results.
 For installation without Docker, see [native setup](setup.md).
+
+## Basic test
+
+After installation, run the following command inside the container.
+
+```bash
+make test SUITE=runtime
+```
+
+This CPU test needs no weights. At `f43707d`, the two summaries show 73
+Python tests and 53 kernel runtime tests passing. The command hides GPUs,
+so 113 CUDA tests skip. Run the verifiers separately to check the proofs.
 
 ## Check the proofs
 
@@ -170,7 +227,7 @@ cache observations and aggregate latency and throughput. This run includes
 first-use costs. For performance measurements, start each experiment with
 a fresh server and exclude warmup.
 
-## Repeat the paper experiments
+## Run the paper workloads on this revision
 
 Direct replays work inside the container. The optional campaign runners
 record source and environment details and monitor GPU contention. Run them

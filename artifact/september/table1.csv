@@ -1,0 +1,15 @@
+model,mode,batch_matches,chunk_matches,prefill_decode_matches,prefix_matches
+llama3-8b,vLLM default,177,49,53,3
+llama3-8b,vLLM batch-invariant FA3,296,90,384,14
+llama3-8b,vLLM batch-invariant Triton,296,90,384,14
+llama3-8b,SGLang default,156,50,59,4
+llama3-8b,SGLang deterministic FA3,296,90,384,14
+llama3-8b,SGLang deterministic Triton,296,90,3,13
+llama3-8b,Verdict,296,90,384,14
+gemma3-4b,vLLM default,70,0,5,3
+gemma3-4b,vLLM batch-invariant FA3,193,0,5,11
+gemma3-4b,vLLM batch-invariant Triton,242,0,192,13
+gemma3-4b,SGLang default,81,42,5,2
+gemma3-4b,SGLang deterministic FA3,206,70,5,10
+gemma3-4b,SGLang deterministic Triton,256,70,3,9
+gemma3-4b,Verdict,296,90,384,14

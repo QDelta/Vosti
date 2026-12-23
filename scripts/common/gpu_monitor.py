@@ -428,19 +428,31 @@ def main() -> None:
         print(f"GPU {args.gpu_index} is not idle: {preexisting}", file=sys.stderr)
         raise SystemExit(INVALID_EXIT)
 
-    child = subprocess.Popen(command, start_new_session=True)
     stopped = threading.Event()
     contention = threading.Event()
     sampling_failed = threading.Event()
     observed: set[tuple[int, str | None, str]] = set()
     owned_identities: set[tuple[int, int]] = set()
     owned_metadata: set[tuple[Any, ...]] = set()
-    child_start_time = process_start_time_ticks(child.pid)
-    if child_start_time is None:
-        child.terminate()
-        child.wait()
-        raise RuntimeError("cannot establish the benchmark child process identity")
-    owned_identities.add((child.pid, child_start_time))
+    child_start_time = None
+    terminating = False
+
+    def stop_trial() -> None:
+        nonlocal terminating
+        # A second signal can interrupt the worker while it stops its server.
+        if terminating or child_start_time is None or child.returncode is not None:
+            return
+        terminating = True
+        if process_start_time_ticks(child.pid) != child_start_time:
+            return
+        try:
+            os.killpg(child.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+
+    def interrupted(signum, _frame) -> None:
+        record.setdefault("interrupted_by", signum)
+        stop_trial()
 
     def sample() -> None:
         while not stopped.is_set():
@@ -516,10 +528,7 @@ def main() -> None:
                                 {"sampled_unix_s": sampled_at, **process}
                             )
                         contention.set()
-                        try:
-                            os.killpg(child.pid, signal.SIGTERM)
-                        except ProcessLookupError:
-                            pass
+                        stop_trial()
             except (
                 OSError,
                 RuntimeError,
@@ -528,21 +537,34 @@ def main() -> None:
             ) as error:
                 record.setdefault("sampling_errors", []).append(repr(error))
                 sampling_failed.set()
-                try:
-                    os.killpg(child.pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
+                stop_trial()
             stopped.wait(args.interval)
 
-    sampler = threading.Thread(target=sample, name="gpu-telemetry", daemon=True)
-    sampler.start()
+    # The worker runs in a separate session. Forward cancellation even when
+    # it arrives during launch, and let the worker finish server teardown.
+    handlers = {sig: signal.signal(sig, interrupted) for sig in (signal.SIGINT, signal.SIGTERM)}
     try:
-        returncode = wait_for_identifiable_exit(child, identity['uuid'],
-            quiescence_s=NVIDIA_SMI_TIMEOUT_S + 0.25 if peers.root is not None else 0.0)
-    except (OSError, RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
-        record.setdefault('sampling_errors', []).append(f'identity-preserving teardown: {error!r}')
-        sampling_failed.set()
-        returncode = child.wait()
+        child = subprocess.Popen(command, start_new_session=True)
+        child_start_time = process_start_time_ticks(child.pid)
+        if child_start_time is None:
+            child.terminate()
+            child.wait()
+            raise RuntimeError("cannot establish the benchmark child process identity")
+        owned_identities.add((child.pid, child_start_time))
+        if "interrupted_by" in record:
+            stop_trial()
+        sampler = threading.Thread(target=sample, name="gpu-telemetry", daemon=True)
+        sampler.start()
+        try:
+            returncode = wait_for_identifiable_exit(child, identity['uuid'],
+                quiescence_s=NVIDIA_SMI_TIMEOUT_S + 0.25 if peers.root is not None else 0.0)
+        except (OSError, RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            record.setdefault('sampling_errors', []).append(f'identity-preserving teardown: {error!r}')
+            sampling_failed.set()
+            returncode = child.wait()
+    finally:
+        for sig, handler in handlers.items():
+            signal.signal(sig, handler)
     stopped.set()
     sampler.join(timeout=NVIDIA_SMI_TIMEOUT_S + args.interval + 1.0)
     if sampler.is_alive():
@@ -589,6 +611,9 @@ def main() -> None:
         post_processes_present=post_processes_present,
         contention=contention.is_set(),
     )
+    if "interrupted_by" in record and record["status"] in ("complete", "child_failed"):
+        record["status"] = "interrupted"
+        record["exit_code"] = 128 + record["interrupted_by"]
     args.output.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
     print(
         f"GPU_TELEMETRY status={record['status']} samples={len(record['samples'])} "

@@ -1,10 +1,13 @@
 import hashlib
 import json
 from pathlib import Path
+import signal
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
+from scripts.common import gpu_monitor
 from scripts.common.telemetry import (
     load_complete_telemetry,
     monitored_trial_command,
@@ -367,6 +370,43 @@ class GpuTelemetryOwnershipTests(unittest.TestCase):
 
 
 class PerTrialTelemetryTests(unittest.TestCase):
+    def test_cancel_stops_the_worker_once_and_rejects_a_clean_exit(self):
+        sampled = threading.Event()
+
+        def sample(_args):
+            sampled.set()
+            return ["now,0,GPU-test,P0,40,0,0,0,1000,1000,50"]
+
+        def cancel(child, *args, **kwargs):
+            self.assertTrue(sampled.wait(timeout=5))
+            for sig in (signal.SIGINT, signal.SIGTERM):
+                signal.getsignal(sig)(sig, None)
+            return 0  # The worker handled termination and cleaned up its server.
+
+        previous = signal.getsignal(signal.SIGINT)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "telemetry.json"
+            argv = ["monitor", "--gpu-index", "0", "--output", str(output), "--", "worker"]
+            with (
+                patch("sys.argv", argv),
+                patch.object(gpu_monitor, "gpu_identity", return_value={"uuid": "GPU-test"}),
+                patch.object(gpu_monitor, "compute_processes", return_value=[]),
+                patch.object(gpu_monitor, "run_nvidia_smi", side_effect=sample),
+                patch.object(gpu_monitor, "process_start_time_ticks", return_value=123),
+                patch.object(gpu_monitor, "wait_for_identifiable_exit", side_effect=cancel),
+                patch("subprocess.Popen") as launch,
+                patch("os.killpg") as terminate,
+                self.assertRaises(SystemExit) as exit_,
+            ):
+                launch.return_value.pid = 42
+                launch.return_value.returncode = None
+                gpu_monitor.main()
+            launch.assert_called_once_with(["worker"], start_new_session=True)
+            terminate.assert_called_once_with(42, signal.SIGTERM)
+            self.assertEqual(signal.getsignal(signal.SIGINT), previous)
+            self.assertEqual(exit_.exception.code, 128 + signal.SIGINT)
+            self.assertEqual(json.loads(output.read_text())["status"], "interrupted")
+
     def test_monitored_trial_executes_binary_as_direct_child(self) -> None:
         command = monitored_trial_command(
             Path("/tmp/engine"),

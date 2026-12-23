@@ -399,6 +399,9 @@ scheduled jobs include the arrival trace. The trial saves server logs,
 client results and snapshots of `/server_info`, `/metrics` and `/v1/models`.
 For a standalone trial, wrap the command in the
 [GPU monitor](../common/gpu_monitor.py) to check contention throughout.
+To cancel a monitored trial, press Ctrl+C in the foreground terminal
+or send SIGTERM to the monitor. It asks the worker to stop its server
+and waits for the worker to exit. Discard interrupted runs.
 
 Use `--root` to bind trial plans to a separate frozen serving checkout.
 Run the controller from frozen sources too. The [campaign](campaign.py)

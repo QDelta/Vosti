@@ -1,5 +1,16 @@
 # Evaluating the Vosti artifact
 
+The basic test, both verifiers and the saved measurements need no GPU
+or model weights. If you have the evaluation ZIP, follow the enclosed
+README to clone `Vosti.bundle` and work from that checkout. To use
+GitHub instead, clone the evaluation branch into a new directory.
+
+```bash
+git clone --branch asplos27-ae --single-branch https://github.com/QDelta/Vosti.git vosti-ae
+cd vosti-ae
+git rev-parse HEAD
+```
+
 ## Artifact versions
 
 The `asplos27-ae` branch starts from [Vosti on December 22, 2026](https://github.com/QDelta/Vosti/commit/f43707d80a64d0a04282adb39d7027974254dfeb).
@@ -9,11 +20,13 @@ continues on `main`. Record `git rev-parse HEAD` with each run.
 The September submission used the name *Verdict*. For the original Table 1
 counts and the timings behind Figures 5 and 6, see the
 [September results and source revisions](../artifact/september/README.md).
-To recompute the reported performance ratios with just Python 3, run
-the following command from the repository root.
+From the repository root, the first command recomputes the submitted
+performance ratios. The second summarizes the [three new Gemma runs](../artifact/gemma3/README.md#h200-reference-measurements).
+Both use only the Python 3 standard library.
 
 ```bash
 python3 artifact/september/figures.py
+python3 artifact/gemma3/compare.py
 ```
 
 ### Changes since the September submission
@@ -33,9 +46,7 @@ python3 artifact/september/figures.py
   repository. The [deployment checks](deployment.md) validate the selected
   launches against the model profile. Prepare a new bundle for this revision.
   The [source counter](../scripts/effort/README.md) measures this checkout.
-  For example, the engine implementation row has 14,145 lines at
-  `f43707d` and 13,334 in the submitted Table 2. The code and accounting
-  rules both changed.
+  See the [comparison with Table 2](#check-the-source-counts).
 
 The [determinism guarantee](verification.md#the-claim) compares executions
 with the same model and qualified kernel plan. A change in reduction order
@@ -44,8 +55,11 @@ deployment and label timing results with the revision that produced them.
 
 ## Run this version
 
-Start with the CPU checks. For a first GPU run, prepare one checkpoint
-and send eight requests before attempting the larger experiments.
+Start with the [basic test](#basic-test). For fresh GPU measurements, use
+the [Gemma 3 4B walkthrough](../artifact/gemma3/README.md). It runs one
+Vosti row from Table 1 and compares Vosti with batch-invariant vLLM
+using Triton for Figures 5 and 6. The [Docker serving example](#first-gpu-run)
+is an independent way to try the HTTP server.
 
 | Paper result | Entry point | GPU required |
 | --- | --- | --- |
@@ -78,8 +92,10 @@ lockfiles or the toolchain.
 
 Allow network access for the image build and Cargo downloads. Even the CPU
 setup installs CUDA-enabled PyTorch, but it needs no GPU or host driver.
-Budget disk space for the image, build caches, weights and results.
-For installation without Docker, see [native setup](setup.md).
+On our host a build with the layer cache disabled took 83 seconds.
+The image occupied 8.04 GB. Allow extra space for build caches and
+results. Download time depends on your network. For installation without
+Docker, see [native setup](setup.md).
 
 ## Basic test
 
@@ -89,9 +105,9 @@ After installation, run the following command inside the container.
 make test SUITE=runtime
 ```
 
-This CPU test needs no weights. At `f43707d`, the two summaries show 73
-Python tests and 53 kernel runtime tests passing. The command hides GPUs,
-so 113 CUDA tests skip. Run the verifiers separately to check the proofs.
+Expect 73 Python tests and 53 kernel runtime tests to pass. The command
+hides GPUs, so 113 CUDA tests skip. This took 10 seconds in our freshly
+built container. The verifiers run separately.
 
 ## Check the proofs
 
@@ -103,11 +119,12 @@ make verify-kernels
 make test
 ```
 
-- Verus should report zero errors for the engine. The build also checks the
-  emitted trust declarations against the manifest.
-- The kernel verifier checks each deployed static case and checks that the
-  generated interfaces are current. Look for `[QUALIFIED]` entries followed
-  by `[PASS]`.
+- Look for `1204 verified, 0 errors` for the engine and confirmation that
+  the compiler and source trust inventories agree. Dependencies can print
+  their own verification summaries.
+- The kernel verifier checks 66 deployed cases (12 attention, 50 rectangular
+  and 4 KV writes) and compares generated interfaces with the tracked
+  files. Look for `[QUALIFIED]` entries followed by `[PASS]`.
 - `make test` runs CPU regressions and builds the examples. CUDA tests may
   skip.
 
@@ -116,15 +133,80 @@ verifies the examples and runs independent diagnostics. See the
 [verification guide](verification.md) for the assumptions and the
 [audit guide](../audit/README.md) for the separate trusted code inventory.
 
-The paper times the core verifiers. Wall time for `make verify` also includes
-compilation, orchestration and audits. CPU resources, build caches and
-solver behavior affect both measurements.
+We timed these commands on an AMD EPYC 9355 host with Docker limited
+to ten CPUs. In a fresh checkout, `make verify-engine` took 2 minutes
+59 seconds including compilation. `make verify-kernels` then took
+4 minutes 4 seconds including interface checks. In a separate clean
+checkout, `make check` took 26 minutes 38 seconds overall. That run used
+up to 5.9 GiB of container memory and 1.6 GiB under `target/`. CPU and
+solver times vary.
+
+| CPU test suite | Passed | Skipped |
+| --- | ---: | ---: |
+| Rust | 88 | 0 |
+| Python | 1,487 | 12 |
+| Kernels | 940 | 113 |
+
+Expect all 66 logical write checks to pass. Under
+`NOT DISCHARGED by this pass`, the diagnostic lists obligations outside
+its scope, including physical memory layout, non-aliasing and launch
+correspondence. The suffix diagnostic checks only the listed shapes.
+
+The [engine theorem](verification.md#the-claim) assumes that the compiler
+and GPU preserve the [numerical and memory rules](kernel-contracts.md#what-remains-trusted)
+used in the proofs. The theorem establishes determinism under these
+assumptions. Numerical accuracy requires separate testing.
+
+## Check the source counts
+
+After the proof run, use the [source counter](../scripts/effort/README.md)
+inside the same container.
+
+```bash
+cargo build --locked --manifest-path scripts/effort/rust/Cargo.toml --target-dir target/effort-accounting
+python3 scripts/effort/dependencies.py
+python3 scripts/effort/account.py
+python3 scripts/effort/account.py --check
+cat target/effort/effort.tex
+```
+
+After `make check`, these commands took another 81 seconds and brought
+`target/` to 2.2 GiB. Compare the three components common to the submitted
+Table 2 and the newly generated `target/effort/effort.tex`.
+
+| Component | Version | Implementation | Specification | Proof |
+| --- | --- | ---: | ---: | ---: |
+| Engine and model execution | September | 13,334 | 5,754 | 56,811 |
+| | December | 14,145 | 5,461 | 60,281 |
+| Triton kernels | September | 3,025 | 483 | 0 |
+| | December | 2,553 | 516 | 0 |
+| Kernel verifier | September | 17,742 | 0 | 0 |
+| | December | 17,203 | 0 | 0 |
+
+The engine specification sums the abstract specification, concrete
+instantiation and runtime contracts. The September counts were 166,
+4,806 and 782 lines. December gives 82, 4,671 and 708. The current counter
+groups auxiliary specifications with proofs and reports integration,
+deployment and serving code separately. Both the [source revisions](../artifact/september/README.md#source-revisions)
+and the counting rules changed, so the difference alone cannot measure
+how much code the optimizations added.
+
+Table 2 reports 199.4 seconds for the September engine with 127 Verus
+workers. It reports mean kernel times per configuration on one core.
+The December timings above cover the full commands, including builds
+and interface checks.
 
 ## First GPU run
 
-The paper used an H200 NVL. For another GPU, check kernel support and allow
-memory for weights, the KV cache and workspace. Pick an idle device. Docker
-exposes the selected GPU to the container without reserving it.
+This optional Docker example starts a local server and exercises its
+HTTP API. On an idle H200 NVL the server was ready 2 minutes 33 seconds
+after container startup, including bundle preparation and device tests.
+The last response arrived 2 minutes 49 seconds after startup.
+We observed up to 32.5 GiB of GPU memory in use.
+
+For another GPU, check kernel support and allow memory for weights,
+the KV cache and workspace. Docker exposes the selected GPU to the
+container without reserving it.
 
 Install a compatible host driver and the
 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
@@ -134,8 +216,9 @@ for your driver. The container supplies the rest of the toolchain.
 
 ### Start the GPU container
 
-Obtain Gemma 3 4B under the publisher's license. Place its configuration,
-tokenizer and weights in `gemma-3-4b-it` under your model directory.
+Obtain the [Gemma 3 4B checkpoint](../artifact/gemma3/README.md#checkpoint)
+under the publisher's license. Place its configuration, tokenizer and
+weights in `gemma-3-4b-it` under your model directory.
 Exit the CPU container. On the host, substitute your paths and GPU index
 in this command from the repository root.
 
@@ -180,8 +263,8 @@ as parameters, and the backend probes provide empirical evidence only.
 ### Start the server
 
 Keep the same shell so the environment variables remain set. The example
-uses the replay's capacity settings. Reduce the cache or workload if needed
-to fit your device and record the change.
+uses the current server preset. The [Figure 6 experiment](../artifact/gemma3/README.md#session-completion-time-figure-6)
+uses the September cache capacity instead.
 
 ```bash
 VOSTI_SERVED_MODEL_NAME=gemma3-4b VOSTI_CUDA_GRAPH=1 \
@@ -238,17 +321,11 @@ record source and environment details and monitor GPU contention. Run them
 The [expanded report suite](../scripts/determinism_tests/README.md#expanded-report-suite)
 compares full logit rows across two executions of the same engine and
 configuration. Each model and mode uses seed `0x5EED2026` and 784 pairs.
+Start with the [Gemma 3 example](../artifact/gemma3/README.md#logit-comparisons-table-1).
 
-| What varies | Pairs |
-| --- | ---: |
-| Batch composition | 296 |
-| Prefill chunking | 90 |
-| Prefill versus decode | 384 |
-| Prefix reuse | 14 |
-
-Start with one Vosti row using `native_report.py run`. The cross-engine
-table covers Llama 3.1 8B and Gemma 3 4B. The Vosti evaluation also includes
-Llama 3.2 3B, Gemma 3 12B and 27B, and Gemma 4 12B and 31B. Each baseline
+The cross-engine table covers Llama 3.1 8B and Gemma 3 4B. Section 6.1
+also reports Vosti results for Llama 3.2 3B, Gemma 3 12B and 27B, and
+Gemma 4 12B and 31B, for a total of 5,488 comparisons. Each baseline
 uses its own [environment](setup.md#optional-baseline-environments).
 The smaller core matrix has different coverage.
 
@@ -267,7 +344,7 @@ The paper uses Gemma 3 4B, Llama 3.1 8B, Gemma 3 27B and Gemma 4 31B.
 | vLLM | Default, batch-invariant FA3, batch-invariant Triton |
 | SGLang | Default, deterministic FA3, deterministic Triton |
 
-Record the backend each default selects. On Gemma 4, vLLM's invariant
+Record the backend each default selects. On Gemma 4, vLLM's batch-invariant
 FA3 variant uses FA3 for local attention and Triton for global attention.
 SGLang's deterministic FA3 mode is unsupported on that model.
 

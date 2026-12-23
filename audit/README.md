@@ -27,9 +27,8 @@ a transitive path from every import to a top-level theorem.
 
 The TCB inventory counts nonblank Python lines that do not start with
 `#` or `//` after indentation. This includes docstrings. The
-[paper's source counts](../scripts/effort/README.md) exclude docstrings
-and include structured kernel annotations. Use the paper counter to
-reproduce the table.
+[source counter](../scripts/effort/README.md) excludes docstrings
+and includes structured kernel annotations.
 
 ## Source bindings
 
@@ -53,4 +52,4 @@ against its contract before updating the corresponding manifest or digest.
 
 Review the generated diff alongside its inputs. [`make check`](../docs/setup.md#cpu-side-checks)
 runs both verifiers, checks the ledger and runs the CPU suites. TCB counts
-and [paper accounting](../scripts/effort/README.md) have separate checks.
+and [source counts](../scripts/effort/README.md) have separate checks.

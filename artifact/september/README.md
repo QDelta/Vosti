@@ -49,9 +49,8 @@ uv run --no-project --isolated --python 3.13 \
 
 The outputs are `target/september/figure5.pdf` and
 `target/september/figure6.pdf`. Rendering uses the recorded intervals.
-To measure the current engine, follow the [controlled phase](../../scripts/serving_benchmark/aligned/README.md)
-and [session replay](../../scripts/serving_benchmark/README.md#multi-session-replay)
-instructions.
+To measure the December engine on these workloads, follow the
+[Gemma 3 4B walkthrough](../gemma3/README.md#performance).
 
 ## Source revisions
 

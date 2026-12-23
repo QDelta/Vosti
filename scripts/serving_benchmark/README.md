@@ -21,7 +21,11 @@ during timing.
 
 ## Multi-session replay
 
-The [paper preset](multi_session_replay.py) prepares one workload and
+For Figure 6, the [Gemma 3 example](../../artifact/gemma3/README.md#session-completion-time-figure-6)
+uses the September pool size of 1,024 KV blocks. The general Vosti
+launcher below defaults to 2,560.
+
+The [session preset](multi_session_replay.py) prepares one workload and
 arrival schedule for all selected modes. This command writes the inputs
 and launch plans on CPU. It starts no servers.
 
@@ -399,6 +403,9 @@ scheduled jobs include the arrival trace. The trial saves server logs,
 client results and snapshots of `/server_info`, `/metrics` and `/v1/models`.
 For a standalone trial, wrap the command in the
 [GPU monitor](../common/gpu_monitor.py) to check contention throughout.
+To cancel a monitored trial, press Ctrl+C in the foreground terminal
+or send SIGTERM to the monitor. It asks the worker to stop its server
+and waits for the worker to exit. Discard interrupted runs.
 
 Use `--root` to bind trial plans to a separate frozen serving checkout.
 Run the controller from frozen sources too. The [campaign](campaign.py)

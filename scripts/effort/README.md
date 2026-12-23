@@ -1,12 +1,16 @@
 # Counting implementation, specification and proof lines
 
-The effort counter measures physical source lines. It produces the paper's
-LaTeX table and a per-file breakdown. The sum of specification and proof
-lines estimates verification effort. It cannot tell you how much executable
-code is verified or how large the [trusted computing base](../../audit/README.md)
-is.
+The effort counter measures physical source lines in the current checkout.
+It produces a LaTeX table and a per-file breakdown. The sum of specification
+and proof lines estimates verification effort. It cannot tell you how much
+executable code is verified or how large the
+[trusted computing base](../../audit/README.md) is.
 
-## Reproduce the table
+For the [comparison with Table 2](../../docs/artifact.md#check-the-source-counts),
+use the three common components. The submitted table used earlier sources
+and combined the three specification columns.
+
+## Count the sources
 
 Run these commands from the root of a Git checkout with
 [Verus installed](../../docs/setup.md#verus). The dependency extractor
@@ -27,7 +31,7 @@ python3 scripts/effort/account.py --check
 | `effort.tex` | Table grouped by each file's role in the system |
 
 Refresh the graph after changing Rust sources, compiler inputs or the
-extractor. Keep a copy of the outputs with the paper or run archive.
+extractor. Keep a copy of the outputs with the measured revision.
 `--check` recounts the sources and compares hashes, classifications, line
 ranges, totals and the table. A new Git revision alone does not change
 the count.
@@ -64,9 +68,9 @@ The [Rust classifier](rust/) parses `verus!` bodies with `verus_syn`.
 Python classification uses syntax trees and token positions. The counter
 performs no general macro expansion, semantic erasure or proof verification.
 
-## How the paper groups specification lines
+## How the counter groups specification lines
 
-The paper gives separate columns to the abstract specification, concrete
+The table has separate columns for the abstract specification, concrete
 instantiation and runtime contracts. It counts auxiliary specifications
 under **Proof**. The JSON preserves both the original dependency categories
 (`specification_parts`) and the table categories (`purpose_counts` and
@@ -102,5 +106,4 @@ uv run --locked python -m pytest -q python/tests/test_effort.py
 ```
 
 The specification tests obtain the typed graph on demand and reuse the
-whole-crate Verus output during `make check`. They leave the publication
-snapshot untouched.
+whole-crate Verus output during `make check`. They leave saved counts untouched.

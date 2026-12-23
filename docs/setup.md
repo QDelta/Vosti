@@ -125,7 +125,7 @@ CUDA_VISIBLE_DEVICES="" uv run --locked python -m pytest -q kernels/tests/analys
 | `make test` | Rust, example builds, Python and kernel tests | Verus |
 
 The checkpoint suite runs only when selected. Without Git metadata, pytest
-skips the paper's tracked-file inventory checks. If the environment denies
+skips the tracked-file inventory checks. If the environment denies
 loopback socket access, it skips the streaming HTTP fixture. A test that
 runs for 120 seconds triggers a thread stack dump to help diagnose stalls.
 
@@ -141,11 +141,11 @@ runs for 120 seconds triggers a thread stack dump to help diagnose stalls.
 Focused tests can exercise local edits before you update kernel digests.
 Specification tests extract the compiler's dependency graph on demand.
 During `make check` they reuse the Verus intermediate representation (VIR)
-from that run. You can run these tests without a saved paper snapshot.
+from that run.
 
 Use the [audit commands](../audit/README.md) to check the claim ledger
-or refresh the line counts in `audit/tcb.md`. The [paper tables](../scripts/effort/README.md)
-have their own accounting procedure.
+or refresh the line counts in `audit/tcb.md`. The [source counter](../scripts/effort/README.md)
+measures implementation, specification and proof lines separately.
 
 ### Focused checks and regeneration
 

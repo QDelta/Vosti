@@ -1,10 +1,12 @@
 # Vosti
 
-**ASPLOS 2027 artifact evaluation.** The September submission calls this
-system *Verdict*. This branch, `asplos27-ae`, starts from the December
-implementation at `f43707d`. Follow the [evaluation guide](docs/artifact.md)
-to run this version or [inspect the September results](artifact/september/README.md)
-to regenerate the submitted performance figures without a GPU.
+**ASPLOS 2027 artifact evaluation.** The September submission calls the
+system *Verdict*. This branch uses the December implementation at
+`f43707d`. For ongoing development, see [main](https://github.com/QDelta/Vosti/tree/main).
+
+- [Run the CPU tests and proofs](docs/artifact.md#build-the-environment) without weights.
+- [Check the September results](artifact/september/README.md) and regenerate Figures 5 and 6 from saved timings.
+- [Run Gemma 3 4B on one GPU](artifact/gemma3/README.md) to compare logit bits and measure Vosti and vLLM.
 
 Vosti is a research prototype for deterministic LLM inference. It combines
 a Rust serving engine verified with Verus and Triton kernels checked by a
@@ -54,23 +56,22 @@ docker run --rm -it --mount type=bind,src="$PWD",dst=/workspace \
   vosti-artifact
 ```
 
-Run the proofs and CPU tests inside the container. Neither requires a GPU
-or model weights.
+Run the [basic test](docs/artifact.md#basic-test) inside the container.
+Expect 73 Python and 53 kernel runtime tests to pass, with 113 CUDA tests
+skipped. The full CPU check includes the engine and kernel proofs. Neither
+command needs a GPU or model weights.
 
 ```bash
-make verify          # Engine and kernel proofs, including generated interface checks
-make test            # CPU regressions and example builds
+make test SUITE=runtime  # About 10 seconds after installation
+make check               # About 27 minutes on our test host
 ```
 
-For a [first GPU run](docs/artifact.md#first-gpu-run), download a supported
-checkpoint and prepare a deployment bundle for your hardware and software.
-Allow memory for weights, the KV cache and workspace.
-See [bundle reuse](docs/deployment.md#reusing-a-bundle) for fine-tuned
-weights and other GPUs.
-
-For local development, `make test SUITE=rust` runs engine tests and
-`make test SUITE=runtime` checks loaders, launch plans and runtime code.
-Both work without Verus. Use `make check` for the full CPU run.
+The [evaluation guide](docs/artifact.md) lists the expected verification
+results, trusted assumptions and source counts. It also describes how
+the current implementation differs from the September submission.
+For the GPU experiments, follow the [one-GPU walkthrough](artifact/gemma3/README.md).
+To try the HTTP server in Docker, see the
+[serving example](docs/artifact.md#first-gpu-run).
 
 ## Documentation
 

@@ -1,4 +1,4 @@
-"""Count implementation, specification and proof lines and render the paper table."""
+"""Count implementation, specification and proof lines and render a LaTeX table."""
 
 import argparse
 import ast

@@ -6,7 +6,7 @@ matches the question.
 
 | Question | Workload |
 | --- | --- |
-| How long does a session take in the paper's experiment? | [Four sessions of six turns](#multi-session-replay) |
+| How long do concurrent sessions with a shared prefix take? | [Four sessions of six turns](#multi-session-replay) |
 | How do prompt size and concurrency affect client latency? | [HTTP phase measurements](#token-counted-phase-measurements) |
 | How fast is prefill or decode in a known physical batch? | [Controlled phases](aligned/README.md) |
 | How does serving respond to natural prompts? | [ShareGPT](#sharegpt-client-and-timing) |
@@ -21,7 +21,7 @@ during timing.
 
 ## Multi-session replay
 
-The [paper preset](multi_session_replay.py) prepares one workload and
+The [session preset](multi_session_replay.py) prepares one workload and
 arrival schedule for all selected modes. This command writes the inputs
 and launch plans on CPU. It starts no servers.
 
@@ -55,7 +55,7 @@ any result.
 
 ### Replay against a running server
 
-For a direct replay, start the [artifact server](../../docs/artifact.md#start-the-server)
+For a direct replay, start the [Vosti server](../../docs/docker.md#start-the-server)
 with Gemma 3 4B mounted under `/models`, four sequences, a 32K context
 limit and port 8000. Run the following in the second container shell.
 The plan mentions `/results/stack`, but this path need not exist for a

@@ -8,7 +8,7 @@ performance.
 
 | Suite | Use it for | Unit of coverage |
 | --- | --- | --- |
-| [Expanded report](#expanded-report-suite) | The paper's determinism table and additional Vosti rows | 784 pairs per checkpoint and mode, one seed |
+| [Expanded report](#expanded-report-suite) | Detailed comparisons across all four relations | 784 pairs per checkpoint and mode, one seed |
 | [Core matrix](#core-matrix) | Shorter tests across seven checkpoints and seven modes | Four relations per checkpoint, mode and seed |
 | [Additional experiments](#additional-experiments) | Context boundaries, scheduling, generated prefixes and graph replay | Each plan defines its own cases and required observations |
 

@@ -1,4 +1,4 @@
-"""Assign each specification line to one purpose in the paper table.
+"""Assign each specification line to one purpose in the source counts.
 
 Only the engine-independent specification counts as abstract. Definitions
 used solely by proof bodies count as auxiliary. Traversal follows dependencies

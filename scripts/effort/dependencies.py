@@ -147,7 +147,7 @@ def load_dependencies(root):
 
 
 def compile_declarations():
-    """Extract the current declaration graph without writing a paper snapshot."""
+    """Extract the current declaration graph without overwriting the saved report."""
     target = ROOT / 'target/effort-compiler'
     target.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)

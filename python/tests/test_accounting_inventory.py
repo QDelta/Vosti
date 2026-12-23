@@ -6,7 +6,7 @@ from scripts.audit.tcb import integration_source_groups
 from scripts.effort.account import ROOT, script_dependencies, source_inventory
 
 requires_git_index = pytest.mark.skipif(
-    not (ROOT / ".git").exists(), reason="Paper source accounting enumerates Git-tracked files",
+    not (ROOT / ".git").exists(), reason="Source accounting enumerates Git-tracked files",
 )
 
 
